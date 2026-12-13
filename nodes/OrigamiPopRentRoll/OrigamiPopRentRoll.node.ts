@@ -197,6 +197,7 @@ export class OrigamiPopRentRoll implements INodeType {
 				name: 'output',
 				type: 'options',
 				default: 'simplified',
+				required: true,
 				displayOptions: { show: { resource: ['document'], operation: ['read'] } },
 				options: OUTPUT_OPTIONS,
 				description: 'How much of the read to return',
@@ -245,6 +246,7 @@ export class OrigamiPopRentRoll implements INodeType {
 				name: 'format',
 				type: 'options',
 				default: 'json',
+				required: true,
 				displayOptions: { show: { resource: ['document'], operation: ['get'] } },
 				options: [
 					{ name: 'JSON', value: 'json', description: 'The read as JSON' },
@@ -261,6 +263,7 @@ export class OrigamiPopRentRoll implements INodeType {
 				name: 'output',
 				type: 'options',
 				default: 'simplified',
+				required: true,
 				displayOptions: { show: { resource: ['document'], operation: ['get'], format: ['json'] } },
 				options: OUTPUT_OPTIONS,
 				description: 'How much of the read to return',
@@ -270,6 +273,7 @@ export class OrigamiPopRentRoll implements INodeType {
 				name: 'table',
 				type: 'options',
 				default: 'auto',
+				required: true,
 				displayOptions: { show: { resource: ['document'], operation: ['get'], format: ['csv'] } },
 				options: [
 					{
@@ -556,6 +560,8 @@ async function readDocument(this: IExecuteFunctions, i: number): Promise<INodeEx
 	};
 }
 
+const CSV_TABLES = ['auto', 'rent_roll', 'summary', 't12', 'unit_mix'];
+
 async function getRead(this: IExecuteFunctions, i: number): Promise<INodeExecutionData> {
 	const id = readIdOrThrow.call(this, this.getNodeParameter('readId', i), 'Read ID', i);
 	const format = this.getNodeParameter('format', i) as string;
@@ -577,6 +583,9 @@ async function getRead(this: IExecuteFunctions, i: number): Promise<INodeExecuti
 	let mimeType = XLSX_MIME;
 	if (format === 'csv') {
 		const table = this.getNodeParameter('table', i) as string;
+		if (!CSV_TABLES.includes(table)) {
+			throw new NodeOperationError(this.getNode(), `Unknown table: ${table}`, { itemIndex: i });
+		}
 		if (table !== 'auto') qs.table = table;
 		fileName = `origamipop-${id}${table !== 'auto' ? `-${table}` : ''}.csv`;
 		mimeType = 'text/csv';

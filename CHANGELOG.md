@@ -1,7 +1,7 @@
 <!-- ✦ OrigamiPop: imagined by a human, built by AI. -->
 # Changelog
 
-## 0.1.1 (2026-12-13)
+## 0.1.1 (2026-12-12)
 
 - Output, Format and Table are marked required (they always have a default; n8n's package scanner asked for it).
 - Get Read refuses a CSV table name outside the five known tables instead of passing it to the API.

@@ -13,3 +13,5 @@ First release.
   - Document > Cross-Check: compare a rent roll read with a T-12 read (free).
   - Account > Get: reads left and plan.
 - Example workflows in `examples/`.
+- Uploads: the timeout scales with file size; an upload with no answer warns that the read may have been charged;
+  no retry after "too many failed uploads" and one retry on "busy". Oversized files are refused before loading.

@@ -137,3 +137,51 @@ test('simplifyRead counts flagged rows and failed checks', () => {
 	assert.equal(s.t12, null);
 	assert.ok(Object.keys(s).length <= 15);
 });
+
+test('sanitizeFileName caps the length when the tail after the last dot is long', () => {
+	const name = mp.sanitizeFileName('a.' + 'b'.repeat(200));
+	assert.equal(name.length, 120);
+	assert.ok(mp.sanitizeFileName('x'.repeat(300) + '.xlsm').endsWith('.xlsm'));
+});
+
+test('User-Agent version matches package.json', () => {
+	const pkg = require('../package.json');
+	assert.equal(gf.PACKAGE_VERSION, pkg.version);
+	assert.equal(gf.USER_AGENT, `n8n-nodes-origamipop/${pkg.version}`);
+});
+
+function fakeContext(responses) {
+	const calls = [];
+	return {
+		calls,
+		getNode: () => ({ name: 'OrigamiPop', type: 'origamiPopRentRoll', typeVersion: 1, parameters: {} }),
+		helpers: {
+			httpRequestWithAuthentication: async (_cred, req) => {
+				calls.push(req);
+				return responses[Math.min(calls.length - 1, responses.length - 1)];
+			},
+		},
+	};
+}
+
+test('apiRequest does not retry 429 too_many_failures', async () => {
+	const ctx = fakeContext([
+		{
+			statusCode: 429,
+			headers: {},
+			body: { error: { code: 'too_many_failures', message: 'Too many failed uploads', retry_after: 1 } },
+		},
+	]);
+	await assert.rejects(gf.apiRequest.call(ctx, 'POST', '/v1/reads', 0, { body: Buffer.from('x') }), /Too many/);
+	assert.equal(ctx.calls.length, 1);
+});
+
+test('apiRequest retries a 503 on upload only once', async () => {
+	const busy = { statusCode: 503, headers: {}, body: { error: { code: 'busy', message: 'Busy', retry_after: 1 } } };
+	const ctx = fakeContext([busy]);
+	await assert.rejects(
+		gf.apiRequest.call(ctx, 'POST', '/v1/reads', 0, { body: Buffer.from('x'), max503Retries: 1 }),
+		/Busy/,
+	);
+	assert.equal(ctx.calls.length, 2);
+});

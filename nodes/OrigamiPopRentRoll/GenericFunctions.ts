@@ -12,7 +12,9 @@ import { NodeApiError, sleep } from 'n8n-workflow';
 
 export const API_BASE_URL = 'https://api.origamipop.app';
 export const CREDENTIAL_NAME = 'origamiPopApi';
-const USER_AGENT = 'n8n-nodes-origamipop/0.1.0';
+/** Keep in step with package.json "version" (test/multipart.test.mjs checks it). */
+export const PACKAGE_VERSION = '0.1.0';
+export const USER_AGENT = `n8n-nodes-origamipop/${PACKAGE_VERSION}`;
 
 /** Retries for 429 and 503 answers, and the longest single wait we honour. */
 const MAX_RETRIES = 3;
@@ -33,6 +35,8 @@ export interface ApiRequestOptions {
 	timeoutMs?: number;
 	/** Retry 429/503 answers after their retry_after (default true). */
 	retry?: boolean;
+	/** Most retries for a 503 answer (default MAX_RETRIES). Uploads use 1: a late 503 counts as a failure. */
+	max503Retries?: number;
 }
 
 interface ApiErrorBody {
@@ -145,7 +149,11 @@ export async function apiRequest(
 			}
 			return response;
 		}
-		const retryable = response.statusCode === 429 || response.statusCode === 503;
+		const errorCode = parseApiError(response.body)?.code;
+		// too_many_failures lasts up to an hour, longer than any wait here, so retrying only adds failures.
+		const retryable =
+			(response.statusCode === 429 && errorCode !== 'too_many_failures') ||
+			(response.statusCode === 503 && attempt < (options.max503Retries ?? MAX_RETRIES));
 		if (retryable && options.retry !== false && attempt < MAX_RETRIES) {
 			await sleep(retryAfterSeconds(response) * 1000);
 			continue;

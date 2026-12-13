@@ -5,6 +5,7 @@
 // upload, then polling until the read is done) and the file downloads need binary output.
 
 import type {
+	IBinaryData,
 	IDataObject,
 	IExecuteFunctions,
 	INodeExecutionData,
@@ -20,7 +21,35 @@ import { MAX_FILE_BYTES, buildMultipartBody, uploadFileName } from './multipart'
 const POLL_INTERVAL_MS = 4000;
 const READ_ID_PATTERN = /^rd_[0-9A-Za-z]{22}$/;
 
+/** Upload speed the API accepts at the least (about 1 Mbit/s), in bytes a second. */
+const MIN_UPLOAD_BYTES_PER_SECOND = 125_000;
+
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+function fileTooBig(this: IExecuteFunctions, bytes: number, itemIndex: number): NodeOperationError {
+	return new NodeOperationError(
+		this.getNode(),
+		`The file is ${(bytes / 1024 / 1024).toFixed(1)} MB. The OrigamiPop API reads files up to 10 MB.`,
+		{ itemIndex, description: 'Split the document or save a smaller PDF, then try again.' },
+	);
+}
+
+/** The file's size from its metadata, without loading it, or undefined when n8n does not say. */
+async function binarySize(this: IExecuteFunctions, binary: IBinaryData): Promise<number | undefined> {
+	if (typeof binary.bytes === 'number' && Number.isFinite(binary.bytes)) return binary.bytes;
+	if (binary.id) {
+		try {
+			const meta = await this.helpers.getBinaryMetadata(binary.id);
+			if (Number.isFinite(meta.fileSize)) return meta.fileSize;
+		} catch {
+			return undefined;
+		}
+		return undefined;
+	}
+	// In-memory binary: the data is base64, so its decoded size is known without decoding it.
+	if (typeof binary.data === 'string' && binary.data !== '') return Buffer.byteLength(binary.data, 'base64');
+	return undefined;
+}
 
 function readIdOrThrow(
 	this: IExecuteFunctions,
@@ -163,7 +192,7 @@ export class OrigamiPopRentRoll implements INodeType {
 						type: 'boolean',
 						default: false,
 						description:
-							'Whether to return tenant names (off by default; least data). Meant for commercial rent rolls. On residential ones it returns personal names.',
+							'Whether to return tenant names (off by default; least data). Commercial rent rolls only. On residential ones it returns personal names, which then go to any AI Agent using this node.',
 					},
 					{
 						displayName: 'Max Wait (Seconds)',
@@ -340,20 +369,20 @@ async function readDocument(this: IExecuteFunctions, i: number): Promise<INodeEx
 		includeTenantNames?: boolean;
 		maxWait?: number;
 	};
-	const maxWait = Math.min(900, Math.max(10, Number(options.maxWait ?? 300)));
+	const requestedWait = Number(options.maxWait ?? 300);
+	const maxWait = Number.isFinite(requestedWait)
+		? Math.min(900, Math.max(10, Math.round(requestedWait)))
+		: 300;
 
 	const binary = this.helpers.assertBinaryData(i, binaryPropertyName);
+	// Refuse an oversized file before loading it into memory.
+	const knownSize = await binarySize.call(this, binary);
+	if (knownSize !== undefined && knownSize > MAX_FILE_BYTES) throw fileTooBig.call(this, knownSize, i);
 	const data = await this.helpers.getBinaryDataBuffer(i, binaryPropertyName);
 	if (data.length === 0) {
 		throw new NodeOperationError(this.getNode(), 'The file is empty', { itemIndex: i });
 	}
-	if (data.length > MAX_FILE_BYTES) {
-		throw new NodeOperationError(
-			this.getNode(),
-			`The file is ${(data.length / 1024 / 1024).toFixed(1)} MB. The OrigamiPop API reads files up to 10 MB.`,
-			{ itemIndex: i, description: 'Split the document or save a smaller PDF, then try again.' },
-		);
-	}
+	if (data.length > MAX_FILE_BYTES) throw fileTooBig.call(this, data.length, i);
 	const { fileName, extension } = uploadFileName(
 		binary.fileName,
 		binary.fileExtension,
@@ -379,18 +408,41 @@ async function readDocument(this: IExecuteFunctions, i: number): Promise<INodeEx
 
 	const started = Date.now();
 	const firstWait = Math.min(60, maxWait);
-	const created = await apiRequest.call(this, 'POST', '/v1/reads', i, {
-		qs: { wait: String(firstWait) },
-		body: multipart.body,
-		headers: {
-			'content-type': multipart.contentType,
-			'content-length': String(multipart.body.length),
-		},
-		timeoutMs: (firstWait + 60) * 1000,
-	});
+	// Time to send the body at the slowest speed the API accepts, plus the server's wait, plus 30 s spare.
+	const uploadSeconds = Math.ceil(multipart.body.length / MIN_UPLOAD_BYTES_PER_SECOND);
+	let created;
+	try {
+		created = await apiRequest.call(this, 'POST', '/v1/reads', i, {
+			qs: { wait: String(firstWait) },
+			body: multipart.body,
+			headers: {
+				'content-type': multipart.contentType,
+				'content-length': String(multipart.body.length),
+			},
+			timeoutMs: (firstWait + 30 + uploadSeconds) * 1000,
+			max503Retries: 1,
+		});
+	} catch (error) {
+		// The API answered with an error: pass it on (the constructor keeps a NodeApiError as is).
+		if (error instanceof NodeApiError)
+			throw new NodeApiError(this.getNode(), error as unknown as JsonObject, { itemIndex: i });
+		// No answer (timeout or dropped connection): the API may have taken the file and charged a read.
+		throw new NodeOperationError(this.getNode(), error as Error, {
+			itemIndex: i,
+			message: 'No answer from the OrigamiPop API while uploading the file',
+			description:
+				'The read may have started and been charged. Check Account > Get before you run this again, so the file is not read twice.',
+		});
+	}
 
 	let read = created.body as IDataObject;
 	const id = String(read.id ?? '');
+	if (!READ_ID_PATTERN.test(id)) {
+		throw new NodeOperationError(this.getNode(), 'The OrigamiPop API answered without a valid read ID', {
+			itemIndex: i,
+			description: `Got: "${id.slice(0, 40)}"`,
+		});
+	}
 	const deadline = started + maxWait * 1000;
 
 	while ((read.status === 'queued' || read.status === 'running') && Date.now() < deadline) {

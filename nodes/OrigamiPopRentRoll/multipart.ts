@@ -45,9 +45,9 @@ export function sanitizeFileName(name: string | undefined | null): string {
 	base = base.replace(/\s+/g, ' ').trim();
 	base = base.replace(/^[.\s]+/, '');
 	if (base.length > 120) {
+		// A long tail after the last dot is not an extension; just cut the name.
 		const ext = extensionOf(base);
-		const keep = ext ? 120 - ext.length - 1 : 120;
-		base = ext ? `${base.slice(0, keep)}.${ext}` : base.slice(0, keep);
+		base = ext && ext.length <= 8 ? `${base.slice(0, 120 - ext.length - 1)}.${ext}` : base.slice(0, 120);
 	}
 	return base || 'document';
 }

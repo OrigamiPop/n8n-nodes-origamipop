@@ -22,7 +22,7 @@ export class OrigamiPopApi implements ICredentialType {
 	properties: INodeProperties[] = [
 		{
 			displayName:
-				'No key yet? Get one with 5 free reads, no sign-up: POST https://api.origamipop.app/v1/keys/free, or use the free checker on origamipop.app.',
+				'No key yet? Get one with 5 free reads, no sign-up: POST https://api.origamipop.app/v1/keys/free',
 			name: 'notice',
 			type: 'notice',
 			default: '',
@@ -53,7 +53,6 @@ export class OrigamiPopApi implements ICredentialType {
 			baseURL: 'https://api.origamipop.app',
 			url: '/v1/account',
 			method: 'GET',
-			headers: { 'user-agent': 'n8n-nodes-origamipop/0.1.0' },
 		},
 	};
 }

@@ -1,3 +1,4 @@
+# ✦ OrigamiPop: imagined by a human, built by AI.
 # Publishes this n8n community node package to npm on every version tag push.
 #
 # Starting May 1 2026, n8n requires all community nodes to be published via
@@ -24,7 +25,7 @@
 #        Repository owner: <your-github-username-or-org>
 #        Repository name:  <your-repo-name>
 #        Workflow name:    publish.yml
-#        Environment:      (leave blank unless you use GitHub Environments)
+#        Environment:      npm-publish
 #   4. Leave the NPM_TOKEN secret unset in this repository. GitHub's OIDC
 #      token is used instead — no secret ever touches your repo settings.
 #
@@ -65,6 +66,9 @@ jobs:
   publish:
     name: Publish to npm
     runs-on: ubuntu-latest
+    # Protected environment: set a required reviewer on it (Settings > Environments > npm-publish), and a tag
+    # ruleset so only the owner can push version tags.
+    environment: npm-publish
 
     permissions:
       # Required to mint an OIDC token for npm provenance attestation.
@@ -73,16 +77,20 @@ jobs:
       contents: read
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 'lts/*'
-          cache: 'npm'
+          # No dependency cache in the release job: a shared cache must not feed the publish.
 
       - name: Install dependencies
-        run: 'npm ci'
+        # No install scripts: this job can mint the npm publish token, so no dependency may run code at install.
+        run: 'npm ci --ignore-scripts'
+
+      - name: Build and test
+        run: 'npm run build && node --test test/'
 
       - name: Release
         # Publishes to npm with a provenance attestation (requires id-token: write above).

@@ -35,8 +35,7 @@ The node uses an API key. Get one with 5 free reads. No sign-up, no email, no ca
 curl -X POST https://api.origamipop.app/v1/keys/free
 ```
 
-The reply holds `api_key` (it starts with `op_live_`). It is shown once, so keep it. You can also get a key from the
-free checker on [origamipop.app](https://origamipop.app).
+The reply holds `api_key` (it starts with `op_live_`). It is shown once, so keep it.
 
 In n8n, open **Credentials > Add credential > OrigamiPop API** and paste the key. n8n tests it by asking the API how
 many reads the key has left. The key is sent as `Authorization: Bearer <key>`. The node never logs it.
@@ -76,10 +75,21 @@ many reads the key has left. The key is sent as `Authorization: Bearer <key>`. T
   day and a T-12 is a year, so a gap can be normal.
 
 The node runs items one at a time. The API allows 60 requests a minute and 2 reads at once per key. When it answers
-"too many requests" or "busy", the node waits as told and tries again (up to 3 times).
+"too many requests" or "busy", the node waits as told and tries again (up to 3 times; an upload is retried once
+on "busy", and never after "too many failed uploads").
+
+If an upload gets no answer at all (a timeout or a dropped connection), the read may still have started and been
+charged. Check **Account > Get** before you run the file again.
+
+### Use as an AI Agent tool
 
 The node can be used as a tool by n8n's AI Agent. The binary upload in **Read** needs a file from an earlier node,
-so agents mostly use Get Read, Cross-Check and Account.
+so agents mostly use Get Read, Cross-Check and Account. Keep in mind:
+
+- **Cost:** each **Read** an agent makes uses 1 read, and an agent can call a tool many times in one run. Give the
+  agent a key with only the reads you are willing to spend, or leave **Read** to normal workflow nodes.
+- **Privacy:** what the node returns goes to the agent's AI model. Leave **Include Tenant Names** off: on residential
+  rent rolls it returns personal names.
 
 ## Example workflows
 
@@ -89,7 +99,9 @@ Both are in [`examples/`](examples/). In n8n, open a new workflow, then **... > 
 
 [`examples/gmail-rent-roll-to-google-sheets.json`](examples/gmail-rent-roll-to-google-sheets.json)
 
-1. **Gmail Trigger** watches for new mail with an attachment and downloads it (binary field `attachment_0`).
+1. **Gmail Trigger** watches for new mail with the Gmail label `rent-rolls` and an attachment, and downloads it
+   (binary field `attachment_0`). Create the label and apply it yourself (by hand or with a Gmail filter on senders
+   you trust). Every matching email uses 1 read, so don't widen the search to mail anyone can send you.
 2. **OrigamiPop Rent Roll > Read** reads `attachment_0`, output *Raw*.
 3. **Split Out** turns `result.rent_roll.units` into one item per unit.
 4. **Google Sheets > Append** adds each unit as a row.

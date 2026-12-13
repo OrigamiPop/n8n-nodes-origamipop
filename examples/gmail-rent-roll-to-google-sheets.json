@@ -20,7 +20,7 @@
         },
         "simple": false,
         "filters": {
-          "q": "has:attachment rent roll"
+          "q": "label:rent-rolls has:attachment"
         },
         "options": {
           "downloadAttachments": true

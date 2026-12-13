@@ -185,3 +185,119 @@ test('apiRequest retries a 503 on upload only once', async () => {
 	);
 	assert.equal(ctx.calls.length, 2);
 });
+
+// --- Read operation error paths (stubbed n8n context; no network) ---
+
+const node = require('../dist/nodes/OrigamiPopRentRoll/OrigamiPopRentRoll.node.js');
+const READ_ID = 'rd_' + 'a'.repeat(22);
+
+function readContext(handler, { continueOnFail = false, maxWait = 300 } = {}) {
+	const binary = {
+		data: Buffer.from('Unit,Rent\n101,1200\n').toString('base64'),
+		mimeType: 'text/csv',
+		fileName: 'rr.csv',
+		fileExtension: 'csv',
+	};
+	const params = {
+		resource: 'document',
+		operation: 'read',
+		binaryPropertyName: 'data',
+		output: 'simplified',
+		options: { maxWait },
+	};
+	const calls = [];
+	return {
+		calls,
+		getInputData: () => [{ json: {}, binary: { data: binary } }],
+		getNodeParameter: (name, _i, fallback) => (name in params ? params[name] : fallback),
+		getNode: () => ({ name: 'OrigamiPop', type: 'origamiPopRentRoll', typeVersion: 1, parameters: {} }),
+		continueOnFail: () => continueOnFail,
+		helpers: {
+			assertBinaryData: () => binary,
+			getBinaryDataBuffer: async () => Buffer.from(binary.data, 'base64'),
+			httpRequestWithAuthentication: async (_cred, req) => {
+				calls.push(req);
+				return handler(req, calls.length);
+			},
+		},
+	};
+}
+
+function timeoutError() {
+	// What n8n-core throws on a timeout: it wraps every request error, so it is not a plain AxiosError.
+	const err = new Error('timeout of 90000ms exceeded');
+	err.code = 'ECONNABORTED';
+	return err;
+}
+
+const execute = (ctx) => new node.OrigamiPopRentRoll().execute.call(ctx);
+
+test('upload timeout says the read may have been charged', async () => {
+	const ctx = readContext(() => {
+		throw timeoutError();
+	});
+	await assert.rejects(execute(ctx), (error) => {
+		assert.match(error.message, /No answer from the OrigamiPop API while uploading/);
+		assert.match(error.description, /may have started and been charged/);
+		assert.match(error.description, /timeout of 90000ms exceeded/);
+		assert.equal(error.context.itemIndex, 0);
+		return true;
+	});
+	assert.equal(ctx.calls.length, 1);
+});
+
+test('an API error on upload is passed on as it is', async () => {
+	const ctx = readContext(() => ({
+		statusCode: 402,
+		headers: {},
+		body: { error: { code: 'no_credits', message: 'No reads left on this key' } },
+	}));
+	await assert.rejects(execute(ctx), (error) => {
+		assert.equal(error.message, 'No reads left on this key');
+		assert.doesNotMatch(error.description ?? '', /charged/);
+		assert.equal(error.context.itemIndex, 0);
+		return true;
+	});
+});
+
+test('a poll error after a paid upload keeps the read ID', async () => {
+	const ctx = readContext(
+		(req, n) => {
+			if (n === 1) return { statusCode: 202, headers: {}, body: { id: READ_ID, status: 'running' } };
+			if (n === 2) throw timeoutError(); // transient: ridden out
+			return {
+				statusCode: 401,
+				headers: {},
+				body: { error: { code: 'invalid_key', message: 'That API key is not valid' } },
+			};
+		},
+		{ continueOnFail: true },
+	);
+	const [[item]] = await execute(ctx);
+	assert.equal(ctx.calls.length, 3);
+	assert.equal(item.json.id, READ_ID);
+	assert.equal(item.json.error, 'That API key is not valid');
+	assert.match(item.json.description, new RegExp(`Read ${READ_ID} was charged`));
+	assert.match(item.json.description, /Get Read/);
+});
+
+test('polling stays inside Max Wait when the API keeps answering 503', async () => {
+	const ctx = readContext(
+		(req, n) =>
+			n === 1
+				? { statusCode: 202, headers: {}, body: { id: READ_ID, status: 'queued' } }
+				: {
+						statusCode: 503,
+						headers: {},
+						body: { error: { code: 'busy', message: 'Busy', retry_after: 60 } },
+					},
+		{ maxWait: 10 },
+	);
+	const started = Date.now();
+	const [[item]] = await execute(ctx);
+	const seconds = (Date.now() - started) / 1000;
+	assert.ok(seconds < 15, `took ${seconds} s`);
+	assert.equal(item.json.id, READ_ID);
+	assert.equal(item.json.timed_out, true);
+	for (const req of ctx.calls.slice(1)) assert.ok(req.timeout <= 30_000);
+});

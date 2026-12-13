@@ -8,7 +8,7 @@ import type {
 	IHttpRequestOptions,
 	JsonObject,
 } from 'n8n-workflow';
-import { NodeApiError, sleep } from 'n8n-workflow';
+import { NodeApiError, NodeOperationError, sleep } from 'n8n-workflow';
 
 export const API_BASE_URL = 'https://api.origamipop.app';
 export const CREDENTIAL_NAME = 'origamiPopApi';
@@ -41,6 +41,28 @@ export interface ApiRequestOptions {
 
 interface ApiErrorBody {
 	error?: { code?: string; message?: string; status?: string; retry_after?: number };
+}
+
+/** What we know about an error the API answered with (status, code, retry_after). */
+export interface ApiErrorInfo {
+	statusCode: number;
+	code: string;
+	retryAfter?: number;
+}
+
+// n8n-core wraps every error from httpRequestWithAuthentication in a NodeApiError, so the error type can't tell an
+// API answer from a dropped connection. These two registries can.
+const apiErrorInfos = new WeakMap<object, ApiErrorInfo>();
+const transportErrors = new WeakSet<object>();
+
+/** Status, code and retry_after when the error is an answer from the API, else undefined. */
+export function apiErrorInfo(error: unknown): ApiErrorInfo | undefined {
+	return error && typeof error === 'object' ? apiErrorInfos.get(error) : undefined;
+}
+
+/** Whether the error means no answer came back (timeout, dropped or refused connection). */
+export function isTransportError(error: unknown): boolean {
+	return !!error && typeof error === 'object' && transportErrors.has(error);
 }
 
 function toText(body: unknown): string {
@@ -91,17 +113,40 @@ export function apiError(
 		message,
 		...(err?.retry_after !== undefined ? { retry_after: err.retry_after } : {}),
 	};
-	return new NodeApiError(this.getNode(), errorBody, {
+	const error = new NodeApiError(this.getNode(), errorBody, {
 		message,
 		description: `Error code: ${code}. Docs: https://api.origamipop.app/docs`,
 		httpCode: String(response.statusCode),
 		itemIndex,
 	});
+	const retryAfter = Number(err?.retry_after);
+	apiErrorInfos.set(error, {
+		statusCode: response.statusCode,
+		code,
+		...(Number.isFinite(retryAfter) ? { retryAfter } : {}),
+	});
+	return error;
+}
+
+/** A request that got no answer: tagged so callers can tell it from an API error. */
+function transportError(
+	this: IExecuteFunctions,
+	cause: unknown,
+	itemIndex: number,
+): NodeOperationError {
+	const detail = cause instanceof Error ? cause.message : String(cause);
+	const error = new NodeOperationError(this.getNode(), 'No answer from the OrigamiPop API', {
+		itemIndex,
+		description: detail,
+	});
+	transportErrors.add(error);
+	return error;
 }
 
 /**
  * One call to the API with the OrigamiPop credential. Answers with the status, headers and body; throws a
- * NodeApiError on any non-2xx answer (after retrying 429 and 503 up to 3 times).
+ * NodeApiError on any non-2xx answer (after retrying 429 and 503 up to 3 times), and a NodeOperationError that
+ * isTransportError() recognises when no answer came back.
  */
 export async function apiRequest(
 	this: IExecuteFunctions,
@@ -129,11 +174,17 @@ export async function apiRequest(
 	}
 
 	for (let attempt = 0; ; attempt++) {
-		const raw = (await this.helpers.httpRequestWithAuthentication.call(
-			this,
-			CREDENTIAL_NAME,
-			request,
-		)) as { statusCode: number; headers?: Record<string, unknown>; body: unknown };
+		let raw: { statusCode: number; headers?: Record<string, unknown>; body: unknown };
+		try {
+			raw = (await this.helpers.httpRequestWithAuthentication.call(
+				this,
+				CREDENTIAL_NAME,
+				request,
+			)) as typeof raw;
+		} catch (error) {
+			// HTTP error statuses don't throw (ignoreHttpStatusErrors), so this is a timeout or a dropped connection.
+			throw transportError.call(this, error, itemIndex);
+		}
 		const response: ApiResponse = {
 			statusCode: raw.statusCode,
 			headers: raw.headers ?? {},

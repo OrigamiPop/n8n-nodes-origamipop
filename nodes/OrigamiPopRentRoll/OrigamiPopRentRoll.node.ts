@@ -9,22 +9,56 @@ import type {
 	IDataObject,
 	IExecuteFunctions,
 	INodeExecutionData,
+	INodePropertyOptions,
 	INodeType,
 	INodeTypeDescription,
 	JsonObject,
 } from 'n8n-workflow';
 import { NodeApiError, NodeConnectionTypes, NodeOperationError, sleep } from 'n8n-workflow';
 
-import { apiRequest, simplifyRead } from './GenericFunctions';
+import { apiErrorInfo, apiRequest, isTransportError, simplifyRead } from './GenericFunctions';
 import { MAX_FILE_BYTES, buildMultipartBody, uploadFileName } from './multipart';
 
 const POLL_INTERVAL_MS = 4000;
+/** Longest single poll request, and how many poll failures in a row we ride out before giving up. */
+const POLL_TIMEOUT_MS = 30_000;
+const MAX_POLL_FAILURES = 5;
 const READ_ID_PATTERN = /^rd_[0-9A-Za-z]{22}$/;
 
 /** Upload speed the API accepts at the least (about 1 Mbit/s), in bytes a second. */
 const MIN_UPLOAD_BYTES_PER_SECOND = 125_000;
 
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+const OUTPUT_OPTIONS: INodePropertyOptions[] = [
+	{
+		name: 'Simplified',
+		value: 'simplified',
+		description: 'Counts, totals and checks in about a dozen fields',
+	},
+	{
+		name: 'Raw',
+		value: 'raw',
+		description: 'The full read: every unit, every T-12 line, summary and checks',
+	},
+];
+
+/** Error context: the error carries the context object n8n shows and keeps. */
+type WithContext = { context: IDataObject; description?: string | null };
+
+/**
+ * A paid read exists on the server but the node can't finish waiting for it. Puts the read ID in the error so the
+ * user fetches it with Get Read instead of uploading (and paying) again.
+ */
+function withReadId(error: unknown, id: string, itemIndex: number): unknown {
+	if (!(error instanceof NodeApiError || error instanceof NodeOperationError)) return error;
+	const e = error as unknown as WithContext;
+	e.context.readId = id;
+	e.context.itemIndex ??= itemIndex;
+	const before = e.description ? ` (${e.description})` : '';
+	e.description = `Read ${id} was charged and is kept on the server for 1 hour. Use Get Read with this ID instead of running Read again.${before}`;
+	return error;
+}
 
 function fileTooBig(this: IExecuteFunctions, bytes: number, itemIndex: number): NodeOperationError {
 	return new NodeOperationError(
@@ -163,19 +197,8 @@ export class OrigamiPopRentRoll implements INodeType {
 				name: 'output',
 				type: 'options',
 				default: 'simplified',
-				displayOptions: { show: { resource: ['document'], operation: ['read', 'get'] } },
-				options: [
-					{
-						name: 'Simplified',
-						value: 'simplified',
-						description: 'Counts, totals and checks in about a dozen fields',
-					},
-					{
-						name: 'Raw',
-						value: 'raw',
-						description: 'The full read: every unit, every T-12 line, summary and checks',
-					},
-				],
+				displayOptions: { show: { resource: ['document'], operation: ['read'] } },
+				options: OUTPUT_OPTIONS,
 				description: 'How much of the read to return',
 			},
 			{
@@ -232,6 +255,15 @@ export class OrigamiPopRentRoll implements INodeType {
 					},
 					{ name: 'CSV File', value: 'csv', description: 'One table as a CSV file' },
 				],
+			},
+			{
+				displayName: 'Output',
+				name: 'output',
+				type: 'options',
+				default: 'simplified',
+				displayOptions: { show: { resource: ['document'], operation: ['get'], format: ['json'] } },
+				options: OUTPUT_OPTIONS,
+				description: 'How much of the read to return',
 			},
 			{
 				displayName: 'Table',
@@ -343,15 +375,22 @@ export class OrigamiPopRentRoll implements INodeType {
 					});
 				}
 			} catch (error) {
+				const context = (error as { context?: IDataObject }).context;
 				if (this.continueOnFail()) {
 					const description = (error as { description?: string }).description;
+					const readId = context?.readId;
 					returnData.push({
-						json: { error: (error as Error).message, ...(description ? { description } : {}) },
+						json: {
+							error: (error as Error).message,
+							...(description ? { description } : {}),
+							...(typeof readId === 'string' ? { id: readId } : {}),
+						},
 						pairedItem: { item: i },
 					});
 					continue;
 				}
-				// Both constructors hand back an error that is already of their own type unchanged.
+				// Both error constructors hand back an existing error of their own type unchanged, so set the item here.
+				if (context && context.itemIndex === undefined) context.itemIndex = i;
 				if (error instanceof NodeApiError)
 					throw new NodeApiError(this.getNode(), error as unknown as JsonObject, { itemIndex: i });
 				throw new NodeOperationError(this.getNode(), error as Error, { itemIndex: i });
@@ -423,16 +462,20 @@ async function readDocument(this: IExecuteFunctions, i: number): Promise<INodeEx
 			max503Retries: 1,
 		});
 	} catch (error) {
-		// The API answered with an error: pass it on (the constructor keeps a NodeApiError as is).
+		// No answer (timeout or dropped connection), or a gateway that gave up waiting: the API may have taken the
+		// file and charged a read. Any other error is the API's own answer and is passed on as it is.
+		const status = apiErrorInfo(error)?.statusCode;
+		if (isTransportError(error) || status === 502 || status === 504) {
+			// Edit the error in place: both error constructors hand back an existing error of their type unchanged,
+			// ignoring a new message or description.
+			const e = error as Error & WithContext;
+			const detail = e.description;
+			e.message = 'No answer from the OrigamiPop API while uploading the file';
+			e.description = `The read may have started and been charged. Check Account > Get before you run this again, so the file is not read twice.${detail ? ` (${detail})` : ''}`;
+		}
 		if (error instanceof NodeApiError)
 			throw new NodeApiError(this.getNode(), error as unknown as JsonObject, { itemIndex: i });
-		// No answer (timeout or dropped connection): the API may have taken the file and charged a read.
-		throw new NodeOperationError(this.getNode(), error as Error, {
-			itemIndex: i,
-			message: 'No answer from the OrigamiPop API while uploading the file',
-			description:
-				'The read may have started and been charged. Check Account > Get before you run this again, so the file is not read twice.',
-		});
+		throw new NodeOperationError(this.getNode(), error as Error, { itemIndex: i });
 	}
 
 	let read = created.body as IDataObject;
@@ -445,11 +488,35 @@ async function readDocument(this: IExecuteFunctions, i: number): Promise<INodeEx
 	}
 	const deadline = started + maxWait * 1000;
 
+	// The read is paid for from here on. Polling handles its own retries so it can stay inside Max Wait, and any
+	// error it gives up on names the read ID.
+	let failures = 0;
 	while ((read.status === 'queued' || read.status === 'running') && Date.now() < deadline) {
 		await sleep(Math.min(POLL_INTERVAL_MS, Math.max(0, deadline - Date.now())));
-		// 429/503 answers are retried inside apiRequest after their retry_after.
-		const res = await apiRequest.call(this, 'GET', `/v1/reads/${encodeURIComponent(id)}`, i);
-		read = res.body as IDataObject;
+		const remaining = deadline - Date.now();
+		if (remaining <= 0) break;
+		try {
+			const res = await apiRequest.call(this, 'GET', `/v1/reads/${encodeURIComponent(id)}`, i, {
+				retry: false,
+				timeoutMs: Math.min(POLL_TIMEOUT_MS, Math.max(5_000, remaining)),
+			});
+			read = res.body as IDataObject;
+			failures = 0;
+		} catch (error) {
+			const info = apiErrorInfo(error);
+			const transient =
+				isTransportError(error) ||
+				(info !== undefined &&
+					(info.statusCode >= 500 ||
+						(info.statusCode === 429 && info.code !== 'too_many_failures')));
+			failures++;
+			if (!transient || failures > MAX_POLL_FAILURES) throw withReadId(error, id, i);
+			const waitMs =
+				info?.retryAfter !== undefined && info.retryAfter > 0
+					? Math.min(info.retryAfter, 60) * 1000
+					: Math.min(POLL_INTERVAL_MS * failures, 30_000);
+			await sleep(Math.min(waitMs, Math.max(0, deadline - Date.now())));
+		}
 	}
 
 	if (read.status === 'failed') {
@@ -477,7 +544,7 @@ async function readDocument(this: IExecuteFunctions, i: number): Promise<INodeEx
 				id,
 				status: read.status as string,
 				timed_out: true,
-				message: `Still reading after ${maxWait} seconds. Use the Get Read operation with this ID within the hour.`,
+				message: `Still reading after ${maxWait} seconds, or the API stopped answering. Use the Get Read operation with this ID within the hour.`,
 			},
 			pairedItem: { item: i },
 		};

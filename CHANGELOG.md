@@ -15,3 +15,8 @@ First release.
 - Example workflows in `examples/`.
 - Uploads: the timeout scales with file size; an upload with no answer warns that the read may have been charged;
   no retry after "too many failed uploads" and one retry on "busy". Oversized files are refused before loading.
+- Polling after a paid upload: rides out up to 5 network errors, 5xx or 429 answers in a row, stays inside Max
+  Wait, and any error it gives up on names the read ID (and returns it as `id` with Continue On Fail) so the result
+  can be fetched with Get Read instead of reading the file again.
+- The Output option shows only where it applies (Read, and Get Read as JSON).
+- Release: the publish job stops if the tag doesn't match the package.json version.

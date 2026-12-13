@@ -1,0 +1,236 @@
+{
+  "name": "OrigamiPop: cross-check a rent roll and a T-12",
+  "nodes": [
+    {
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {},
+      "id": "e2a"
+    },
+    {
+      "name": "Load rent roll",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        200,
+        0
+      ],
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "/files/rent-roll.pdf",
+        "options": {}
+      },
+      "id": "e2b"
+    },
+    {
+      "name": "Read rent roll",
+      "type": "n8n-nodes-origamipop.origamiPopRentRoll",
+      "typeVersion": 1,
+      "position": [
+        400,
+        0
+      ],
+      "parameters": {
+        "resource": "document",
+        "operation": "read",
+        "binaryPropertyName": "data",
+        "output": "simplified",
+        "options": {}
+      },
+      "credentials": {
+        "origamiPopApi": {
+          "id": "",
+          "name": "OrigamiPop API account"
+        }
+      },
+      "id": "e2c"
+    },
+    {
+      "name": "Get rent roll XLSX",
+      "type": "n8n-nodes-origamipop.origamiPopRentRoll",
+      "typeVersion": 1,
+      "position": [
+        600,
+        0
+      ],
+      "parameters": {
+        "resource": "document",
+        "operation": "get",
+        "readId": "={{ $json.id }}",
+        "format": "xlsx",
+        "outputBinaryPropertyName": "data"
+      },
+      "credentials": {
+        "origamiPopApi": {
+          "id": "",
+          "name": "OrigamiPop API account"
+        }
+      },
+      "id": "e2d"
+    },
+    {
+      "name": "Save XLSX",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        800,
+        0
+      ],
+      "parameters": {
+        "operation": "write",
+        "fileName": "/files/rent-roll-clean.xlsx",
+        "dataPropertyName": "data",
+        "options": {}
+      },
+      "id": "e2e"
+    },
+    {
+      "name": "Load T-12",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        1000,
+        0
+      ],
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "/files/t12.pdf",
+        "options": {}
+      },
+      "id": "e2f"
+    },
+    {
+      "name": "Read T-12",
+      "type": "n8n-nodes-origamipop.origamiPopRentRoll",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        0
+      ],
+      "parameters": {
+        "resource": "document",
+        "operation": "read",
+        "binaryPropertyName": "data",
+        "output": "simplified",
+        "options": {}
+      },
+      "credentials": {
+        "origamiPopApi": {
+          "id": "",
+          "name": "OrigamiPop API account"
+        }
+      },
+      "id": "e2g"
+    },
+    {
+      "name": "Cross-check",
+      "type": "n8n-nodes-origamipop.origamiPopRentRoll",
+      "typeVersion": 1,
+      "position": [
+        1400,
+        0
+      ],
+      "parameters": {
+        "resource": "document",
+        "operation": "crossCheck",
+        "rentRollReadId": "={{ $('Read rent roll').item.json.id }}",
+        "t12ReadId": "={{ $json.id }}"
+      },
+      "credentials": {
+        "origamiPopApi": {
+          "id": "",
+          "name": "OrigamiPop API account"
+        }
+      },
+      "id": "e2h"
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Load rent roll",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load rent roll": {
+      "main": [
+        [
+          {
+            "node": "Read rent roll",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read rent roll": {
+      "main": [
+        [
+          {
+            "node": "Get rent roll XLSX",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get rent roll XLSX": {
+      "main": [
+        [
+          {
+            "node": "Save XLSX",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save XLSX": {
+      "main": [
+        [
+          {
+            "node": "Load T-12",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load T-12": {
+      "main": [
+        [
+          {
+            "node": "Read T-12",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read T-12": {
+      "main": [
+        [
+          {
+            "node": "Cross-check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

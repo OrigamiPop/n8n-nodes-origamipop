@@ -1,0 +1,63 @@
+{
+	"name": "n8n-nodes-origamipop",
+	"version": "0.1.0",
+	"description": "Read rent rolls and T-12 operating statements (PDF, CSV, Excel) into clean rows, Excel or CSV with the OrigamiPop API, and cross-check them.",
+	"license": "MIT",
+	"homepage": "https://origamipop.app/api/",
+	"keywords": [
+		"n8n-community-node-package",
+		"n8n",
+		"rent roll",
+		"t12",
+		"commercial real estate",
+		"document extraction",
+		"origamipop"
+	],
+	"author": {
+		"name": "OrigamiPop",
+		"email": "hello@origamipop.app",
+		"url": "https://origamipop.app"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/OrigamiPop/n8n-nodes-origamipop.git"
+	},
+	"bugs": {
+		"url": "https://github.com/OrigamiPop/n8n-nodes-origamipop/issues",
+		"email": "hello@origamipop.app"
+	},
+	"scripts": {
+		"build": "n8n-node build",
+		"build:watch": "tsc --watch",
+		"dev": "n8n-node dev",
+		"lint": "n8n-node lint",
+		"lint:fix": "n8n-node lint --fix",
+		"release": "n8n-node release",
+		"prepublishOnly": "n8n-node prerelease",
+		"test": "node --test test/",
+		"pretest": "n8n-node build"
+	},
+	"files": [
+		"dist"
+	],
+	"n8n": {
+		"n8nNodesApiVersion": 1,
+		"strict": true,
+		"credentials": [
+			"dist/credentials/OrigamiPopApi.credentials.js"
+		],
+		"nodes": [
+			"dist/nodes/OrigamiPopRentRoll/OrigamiPopRentRoll.node.js"
+		]
+	},
+	"devDependencies": {
+		"@n8n/node-cli": "^1.5.5",
+		"eslint": "9.32.0",
+		"prettier": "3.6.2",
+		"release-it": "^21.1.0",
+		"typescript": "5.9.2"
+	},
+	"peerDependencies": {
+		"n8n-workflow": "*"
+	}
+}

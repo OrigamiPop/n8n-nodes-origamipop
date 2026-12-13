@@ -1,5 +1,5 @@
 <!-- ✦ OrigamiPop: imagined by a human, built by AI. -->
-# n8n-nodes-origamipop
+# @origamipop/n8n-nodes-origamipop
 
 ✦ OrigamiPop: imagined by a human, built by AI.
 
@@ -20,7 +20,7 @@ property.
 
 ## Install
 
-**Self-hosted n8n:** go to **Settings > Community Nodes > Install**, enter `n8n-nodes-origamipop` and install.
+**Self-hosted n8n:** go to **Settings > Community Nodes > Install**, enter `@origamipop/n8n-nodes-origamipop` and install.
 See n8n's [community nodes guide](https://docs.n8n.io/integrations/community-nodes/installation/).
 
 **n8n Cloud:** the node will show up in the node list once n8n has verified it.

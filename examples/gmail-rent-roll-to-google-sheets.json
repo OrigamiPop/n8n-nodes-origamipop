@@ -30,7 +30,7 @@
     {
       "id": "e1b",
       "name": "Read rent roll",
-      "type": "n8n-nodes-origamipop.origamiPopRentRoll",
+      "type": "@origamipop/n8n-nodes-origamipop.origamiPopRentRoll",
       "typeVersion": 1,
       "position": [
         220,

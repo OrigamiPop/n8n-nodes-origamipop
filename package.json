@@ -1,5 +1,5 @@
 {
-	"name": "n8n-nodes-origamipop",
+	"name": "@origamipop/n8n-nodes-origamipop",
 	"version": "0.1.0",
 	"description": "Read rent rolls and T-12 operating statements (PDF, CSV, Excel) into clean rows, Excel or CSV with the OrigamiPop API, and cross-check them.",
 	"license": "MIT",
@@ -61,5 +61,9 @@
 	},
 	"peerDependencies": {
 		"n8n-workflow": "*"
+	},
+	"publishConfig": {
+		"access": "public",
+		"provenance": true
 	}
 }

@@ -1,5 +1,5 @@
 {
-	"node": "n8n-nodes-origamipop.origamiPopRentRoll",
+	"node": "@origamipop/n8n-nodes-origamipop.origamiPopRentRoll",
 	"nodeVersion": "1.0",
 	"codexVersion": "1.0",
 	"categories": ["Finance & Accounting", "Data & Storage"],

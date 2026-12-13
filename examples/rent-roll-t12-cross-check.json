@@ -29,7 +29,7 @@
     },
     {
       "name": "Read rent roll",
-      "type": "n8n-nodes-origamipop.origamiPopRentRoll",
+      "type": "@origamipop/n8n-nodes-origamipop.origamiPopRentRoll",
       "typeVersion": 1,
       "position": [
         400,
@@ -52,7 +52,7 @@
     },
     {
       "name": "Get rent roll XLSX",
-      "type": "n8n-nodes-origamipop.origamiPopRentRoll",
+      "type": "@origamipop/n8n-nodes-origamipop.origamiPopRentRoll",
       "typeVersion": 1,
       "position": [
         600,
@@ -106,7 +106,7 @@
     },
     {
       "name": "Read T-12",
-      "type": "n8n-nodes-origamipop.origamiPopRentRoll",
+      "type": "@origamipop/n8n-nodes-origamipop.origamiPopRentRoll",
       "typeVersion": 1,
       "position": [
         1200,
@@ -129,7 +129,7 @@
     },
     {
       "name": "Cross-check",
-      "type": "n8n-nodes-origamipop.origamiPopRentRoll",
+      "type": "@origamipop/n8n-nodes-origamipop.origamiPopRentRoll",
       "typeVersion": 1,
       "position": [
         1400,

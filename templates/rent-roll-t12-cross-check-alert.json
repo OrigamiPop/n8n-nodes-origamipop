@@ -7,7 +7,7 @@
         "height": 740,
         "width": 540
       },
-      "id": "c3c3c003-0000-4000-8000-000000000001",
+      "id": "4275f5e7-5311-4cfe-a802-1c47f6d09b49",
       "name": "Overview",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -23,7 +23,7 @@
         "width": 740,
         "color": 7
       },
-      "id": "c3c3c003-0000-4000-8000-000000000002",
+      "id": "ae1ac2c7-1e2c-47fd-9ec8-2211510e3426",
       "name": "Note: read",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -39,7 +39,7 @@
         "width": 640,
         "color": 7
       },
-      "id": "c3c3c003-0000-4000-8000-000000000003",
+      "id": "96712bfb-fded-4935-b176-21d9acad5e5d",
       "name": "Note: check",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -55,7 +55,7 @@
         "width": 460,
         "color": 7
       },
-      "id": "c3c3c003-0000-4000-8000-000000000004",
+      "id": "97b988d7-f570-4779-94a8-14ae7f2fc74e",
       "name": "Note: alert",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -95,7 +95,7 @@
         "responseMode": "lastNode",
         "options": {}
       },
-      "id": "c3c3c003-0000-4000-8000-000000000005",
+      "id": "69f894a2-78e4-456e-952c-1a04f9256ed2",
       "name": "Upload form",
       "type": "n8n-nodes-base.formTrigger",
       "typeVersion": 2.3,
@@ -103,7 +103,7 @@
         40,
         0
       ],
-      "webhookId": "c3c3c003-0000-4000-8000-00000000f0f0",
+      "webhookId": "c2bb92d9-952c-4799-b0d2-1092b3b5dc4b",
       "credentials": {
         "httpBasicAuth": {
           "id": "",
@@ -116,7 +116,7 @@
         "assignments": {
           "assignments": [
             {
-              "id": "adb1ac2f9-0000-4000-8000-000000000000",
+              "id": "1587fee9-38bf-4da1-b353-cbff75094dc1",
               "name": "alert_email",
               "value": "you@example.com",
               "type": "string"
@@ -126,7 +126,7 @@
         "includeOtherFields": true,
         "options": {}
       },
-      "id": "c3c3c003-0000-4000-8000-000000000006",
+      "id": "95541f1f-4353-4c88-a004-b896da1e2fe9",
       "name": "Settings",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
@@ -143,7 +143,7 @@
         "output": "raw",
         "options": {}
       },
-      "id": "c3c3c003-0000-4000-8000-000000000007",
+      "id": "58de5da6-a313-40d4-bb59-749dca10d664",
       "name": "Read rent roll",
       "type": "@origamipop/n8n-nodes-origamipop.origamiPopRentRoll",
       "typeVersion": 1,
@@ -167,7 +167,7 @@
         "output": "raw",
         "options": {}
       },
-      "id": "c3c3c003-0000-4000-8000-000000000008",
+      "id": "e3e7307d-4481-4e68-b768-7e6ced0db466",
       "name": "Read T-12",
       "type": "@origamipop/n8n-nodes-origamipop.origamiPopRentRoll",
       "typeVersion": 1,
@@ -188,7 +188,7 @@
         "mode": "chooseBranch",
         "useDataOfInput": 1
       },
-      "id": "c3c3c003-0000-4000-8000-000000000009",
+      "id": "8d9db904-dc92-4403-8709-d24c8c96dc2d",
       "name": "Wait for both",
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3.2,
@@ -204,7 +204,7 @@
         "rentRollReadId": "={{ $('Read rent roll').first().json.id }}",
         "t12ReadId": "={{ $('Read T-12').first().json.id }}"
       },
-      "id": "c3c3c003-0000-4000-8000-000000000010",
+      "id": "fd486f0b-91e2-415e-a54d-1c8074e80f41",
       "name": "Cross-check",
       "type": "@origamipop/n8n-nodes-origamipop.origamiPopRentRoll",
       "typeVersion": 1,
@@ -231,7 +231,7 @@
           },
           "conditions": [
             {
-              "id": "a5f758998-0000-4000-8000-000000000000",
+              "id": "2e1fcd7a-a149-4bf2-81da-bca7a2bb5d3f",
               "leftValue": "={{ $json.cross_checks }}",
               "rightValue": "",
               "operator": {
@@ -246,7 +246,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "c3c3c003-0000-4000-8000-000000000011",
+      "id": "da2f1266-95f3-4d6b-8164-3a540f53fd2b",
       "name": "Checked?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -260,31 +260,31 @@
         "assignments": {
           "assignments": [
             {
-              "id": "a002efc6c-0000-4000-8000-000000000000",
+              "id": "3b1ff178-48d4-417e-b6c2-77aea2a7af19",
               "name": "deal",
               "value": "={{ $('Upload form').item.json['Deal name'] }}",
               "type": "string"
             },
             {
-              "id": "aaf85a79e-0000-4000-8000-000000000000",
+              "id": "a6871259-e817-4dd9-8bd1-8701c2d4a809",
               "name": "deal_html",
               "value": "={{ String($('Upload form').item.json['Deal name']).replace(/[&<>\"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' })[ch]) }}",
               "type": "string"
             },
             {
-              "id": "a14ee49d9-0000-4000-8000-000000000000",
+              "id": "84e07bcf-e51c-47a0-85c6-5ae59b225b6a",
               "name": "verdict",
               "value": "={{ $json.all_within_tolerance === true ? 'All checks pass' : $json.all_within_tolerance === false ? 'Check these numbers' : 'Nothing could be checked' }}",
               "type": "string"
             },
             {
-              "id": "aa64eb57c-0000-4000-8000-000000000000",
+              "id": "6130b991-d602-44f9-ba7a-72a56855c2dc",
               "name": "table_html",
               "value": "={{ '<table border=\"1\" cellpadding=\"6\" style=\"border-collapse:collapse\"><tr><th>Check</th><th>Result</th><th>Detail</th></tr>' + $json.cross_checks.map(c => '<tr><td>' + c.name + '</td><td>' + c.result + '</td><td>' + c.detail + '</td></tr>').join('') + '</table>' }}",
               "type": "string"
             },
             {
-              "id": "a10d0131e-0000-4000-8000-000000000000",
+              "id": "cf156de8-48fb-46f9-bc69-dbe9214373ad",
               "name": "no_warning",
               "value": "={{ $json.all_within_tolerance !== false }}",
               "type": "boolean"
@@ -293,7 +293,7 @@
         },
         "options": {}
       },
-      "id": "c3c3c003-0000-4000-8000-000000000012",
+      "id": "8d37cec9-4079-4b65-83f1-99588fd15136",
       "name": "Summary",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
@@ -313,7 +313,7 @@
           },
           "conditions": [
             {
-              "id": "a0b5467f7-0000-4000-8000-000000000000",
+              "id": "3cbf1442-cf87-4d0c-972e-a2a66faf99b7",
               "leftValue": "={{ $json.no_warning }}",
               "rightValue": "",
               "operator": {
@@ -328,7 +328,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "c3c3c003-0000-4000-8000-000000000013",
+      "id": "3b1c834e-5616-47aa-a7f8-99b9f2e5d2ee",
       "name": "Any warning?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -346,7 +346,7 @@
           "appendAttribution": false
         }
       },
-      "id": "c3c3c003-0000-4000-8000-000000000014",
+      "id": "8aa982c3-7c51-4ef6-b3d4-2a4e356ed361",
       "name": "Email alert",
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,
@@ -354,7 +354,7 @@
         1700,
         -40
       ],
-      "webhookId": "c3c3c003-0000-4000-8000-00000000e0e0",
+      "webhookId": "447f2166-2169-46b4-95a7-a0ae0b0b9412",
       "onError": "continueRegularOutput"
     },
     {
@@ -364,7 +364,7 @@
         "completionMessage": "={{ $json.table_html }}",
         "options": {}
       },
-      "id": "c3c3c003-0000-4000-8000-000000000015",
+      "id": "fb25a57e-50ad-4583-a564-151be6806525",
       "name": "Show result",
       "type": "n8n-nodes-base.form",
       "typeVersion": 1,
@@ -372,7 +372,7 @@
         1700,
         200
       ],
-      "webhookId": "c3c3c003-0000-4000-8000-00000000d0d0"
+      "webhookId": "b996f583-338d-4432-84e9-d03b2e128eae"
     },
     {
       "parameters": {
@@ -381,7 +381,7 @@
         "completionMessage": "={{ $('Read rent roll').first().json.error ?? $('Read T-12').first().json.error ?? $json.error }}",
         "options": {}
       },
-      "id": "c3c3c003-0000-4000-8000-000000000016",
+      "id": "eeaf1ebe-63dc-434f-9c2e-d1de234535fc",
       "name": "Read failed",
       "type": "n8n-nodes-base.form",
       "typeVersion": 1,
@@ -389,7 +389,7 @@
         1240,
         220
       ],
-      "webhookId": "c3c3c003-0000-4000-8000-00000000c0c0"
+      "webhookId": "3e248588-9779-4dc6-bd1f-88254e015bb8"
     }
   ],
   "connections": {

@@ -1,7 +1,7 @@
 // ✦ OrigamiPop: imagined by a human, built by AI.
 // Builds the three n8n workflow templates (JSON) in this folder. Run: node templates/build.mjs
 import { writeFileSync } from 'node:fs';
-import { randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -15,7 +15,12 @@ const CRED = { origamiPopApi: { id: '', name: 'OrigamiPop API' } };
 
 // Fixed ids so a rebuild gives the same JSON (reviewers diff it).
 let seq = 0;
-const id = (wf) => `${wf}-0000-4000-8000-${String(++seq).padStart(12, '0')}`;
+// Stable UUID (v4 layout) from a seed, so a rebuild gives the same ids.
+const uuid = (seed) => {
+	const h = createHash('sha256').update('origamipop-templates:' + seed).digest('hex');
+	return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${'89ab'[parseInt(h[16], 16) % 4]}${h.slice(17, 20)}-${h.slice(20, 32)}`;
+};
+const id = (wf) => uuid(`${wf}:node:${++seq}`);
 
 function node(wf, name, type, typeVersion, position, parameters, extra = {}) {
 	return { parameters, id: id(wf), name, type, typeVersion, position, ...extra };
@@ -35,9 +40,7 @@ function assign(name, value, type = 'string') {
 }
 // Stable ids for Set assignments (derived from the name, not random).
 function randomUUIDStable(s) {
-	let h = 0;
-	for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-	return `a${h.toString(16).padStart(8, '0')}-0000-4000-8000-000000000000`;
+	return uuid('assign:' + s);
 }
 function setNode(wf, name, position, assignments, includeOtherFields = false) {
 	const p = { assignments: { assignments } };
@@ -390,7 +393,7 @@ ${TESTED}`,
 				responseMode: 'lastNode',
 				options: {},
 			},
-			{ webhookId: 'c3c3c003-0000-4000-8000-00000000f0f0', credentials: { httpBasicAuth: { id: '', name: 'Form login' } } },
+			{ webhookId: uuid('webhook:f0f0'), credentials: { httpBasicAuth: { id: '', name: 'Form login' } } },
 		),
 		setNode(W, 'Settings', [220, 0], [assign('alert_email', 'you@example.com')], true),
 		readNode(W, 'Read rent roll', [420, -100], 'Rent_roll'),
@@ -419,19 +422,19 @@ ${TESTED}`,
 			subject: "={{ $json.deal }}: rent roll and T-12 don't agree",
 			message: "={{ '<p>' + $json.deal_html + ': ' + $json.verdict + '.</p>' + $json.table_html }}",
 			options: { appendAttribution: false },
-		}, { webhookId: 'c3c3c003-0000-4000-8000-00000000e0e0', onError: 'continueRegularOutput' }),
+		}, { webhookId: uuid('webhook:e0e0'), onError: 'continueRegularOutput' }),
 		node(W, 'Show result', 'n8n-nodes-base.form', 1, [1700, 200], {
 			operation: 'completion',
 			completionTitle: '={{ $json.verdict }}',
 			completionMessage: "={{ $json.table_html }}",
 			options: {},
-		}, { webhookId: 'c3c3c003-0000-4000-8000-00000000d0d0' }),
+		}, { webhookId: uuid('webhook:d0d0') }),
 		node(W, 'Read failed', 'n8n-nodes-base.form', 1, [1240, 220], {
 			operation: 'completion',
 			completionTitle: "Couldn't check these files",
 			completionMessage: "={{ $('Read rent roll').first().json.error ?? $('Read T-12').first().json.error ?? $json.error }}",
 			options: {},
-		}, { webhookId: 'c3c3c003-0000-4000-8000-00000000c0c0' }),
+		}, { webhookId: uuid('webhook:c0c0') }),
 	);
 	link(c, 'Upload form', 'Settings');
 	link(c, 'Settings', 'Read rent roll');

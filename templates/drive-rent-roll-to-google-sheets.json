@@ -7,7 +7,7 @@
         "height": 720,
         "width": 520
       },
-      "id": "a1d1e001-0000-4000-8000-000000000001",
+      "id": "d741db73-a09a-4ebb-8f5c-59a2ac070e85",
       "name": "Overview",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -23,7 +23,7 @@
         "width": 500,
         "color": 7
       },
-      "id": "a1d1e001-0000-4000-8000-000000000002",
+      "id": "25dd1161-9595-412d-a4c9-843d0b51ce10",
       "name": "Note: watch",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -39,7 +39,7 @@
         "width": 460,
         "color": 7
       },
-      "id": "a1d1e001-0000-4000-8000-000000000003",
+      "id": "daf641c3-1368-4d40-a624-0e271f5322e2",
       "name": "Note: read",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -55,7 +55,7 @@
         "width": 700,
         "color": 7
       },
-      "id": "a1d1e001-0000-4000-8000-000000000004",
+      "id": "b2a511e6-04a5-45bd-8ad1-41cf2aa17c62",
       "name": "Note: write",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -82,7 +82,7 @@
         "event": "fileCreated",
         "options": {}
       },
-      "id": "a1d1e001-0000-4000-8000-000000000005",
+      "id": "7f311681-763a-4c68-900c-8d33e4dba7bc",
       "name": "Drive trigger",
       "type": "n8n-nodes-base.googleDriveTrigger",
       "typeVersion": 1,
@@ -96,13 +96,13 @@
         "assignments": {
           "assignments": [
             {
-              "id": "a5ff68a8f-0000-4000-8000-000000000000",
+              "id": "5878e06d-0d77-45a8-a283-f845fa66776f",
               "name": "sheet_url",
               "value": "https://docs.google.com/spreadsheets/d/YOUR_SHEET_ID/edit",
               "type": "string"
             },
             {
-              "id": "a5ff684b5-0000-4000-8000-000000000000",
+              "id": "6ebad1dc-a35d-4e14-a72f-bc1437209494",
               "name": "sheet_tab",
               "value": "Rent roll",
               "type": "string"
@@ -112,7 +112,7 @@
         "includeOtherFields": true,
         "options": {}
       },
-      "id": "a1d1e001-0000-4000-8000-000000000006",
+      "id": "c6ffcdd3-8acd-47cb-9d8e-54fd94ed8a96",
       "name": "Settings",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
@@ -131,7 +131,7 @@
         },
         "options": {}
       },
-      "id": "a1d1e001-0000-4000-8000-000000000007",
+      "id": "68426f95-1a54-41b4-b9be-2c5a3c0dae89",
       "name": "Download file",
       "type": "n8n-nodes-base.googleDrive",
       "typeVersion": 3,
@@ -148,7 +148,7 @@
         "output": "raw",
         "options": {}
       },
-      "id": "a1d1e001-0000-4000-8000-000000000008",
+      "id": "34143304-07a9-4c37-82a0-8780bdddb82a",
       "name": "Read rent roll",
       "type": "@origamipop/n8n-nodes-origamipop.origamiPopRentRoll",
       "typeVersion": 1,
@@ -175,7 +175,7 @@
           },
           "conditions": [
             {
-              "id": "af76b0716-0000-4000-8000-000000000000",
+              "id": "1a8dd4c9-dcea-40d1-ad71-892255a7831c",
               "leftValue": "={{ $json.result?.rent_roll?.units?.length ?? 0 }}",
               "rightValue": 0,
               "operator": {
@@ -189,7 +189,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "a1d1e001-0000-4000-8000-000000000009",
+      "id": "9bb81421-08b1-4959-9fd3-081c5833f5d8",
       "name": "Has units?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -203,7 +203,7 @@
         "fieldToSplitOut": "result.rent_roll.units",
         "options": {}
       },
-      "id": "a1d1e001-0000-4000-8000-000000000010",
+      "id": "7a3e23f8-c38f-4073-93d0-9bad37a5d488",
       "name": "Split units",
       "type": "n8n-nodes-base.splitOut",
       "typeVersion": 1,
@@ -217,97 +217,97 @@
         "assignments": {
           "assignments": [
             {
-              "id": "ac8a841f5-0000-4000-8000-000000000000",
+              "id": "f5541068-8cf4-4b19-b9c6-891bbb7cf814",
               "name": "Property",
               "value": "={{ $('Read rent roll').item.json.result.property.name }}",
               "type": "string"
             },
             {
-              "id": "a03c8c465-0000-4000-8000-000000000000",
+              "id": "17a748bc-72be-446a-a87b-74cfc1c4f782",
               "name": "As of",
               "value": "={{ $('Read rent roll').item.json.result.property.as_of_date }}",
               "type": "string"
             },
             {
-              "id": "a00284da4-0000-4000-8000-000000000000",
+              "id": "70566958-16c8-4c32-b04a-8a2f5f79b7a1",
               "name": "Unit",
               "value": "={{ $json.unit }}",
               "type": "string"
             },
             {
-              "id": "a57d41836-0000-4000-8000-000000000000",
+              "id": "a77b7570-9055-43d5-aaf8-42480a7f90e9",
               "name": "Unit type",
               "value": "={{ $json.unit_type }}",
               "type": "string"
             },
             {
-              "id": "a001f8832-0000-4000-8000-000000000000",
+              "id": "bd8ca8f3-eeb8-40e0-8375-b4db71eeb215",
               "name": "Beds",
               "value": "={{ $json.beds }}",
               "type": "number"
             },
             {
-              "id": "a03cfe7c0-0000-4000-8000-000000000000",
+              "id": "aa339b58-526c-458f-b8a4-ca2247a1f717",
               "name": "Baths",
               "value": "={{ $json.baths }}",
               "type": "number"
             },
             {
-              "id": "a04c581b0-0000-4000-8000-000000000000",
+              "id": "94f0d09b-4739-4752-aae4-69304786f1fc",
               "name": "Sq ft",
               "value": "={{ $json.sqft }}",
               "type": "number"
             },
             {
-              "id": "a70f4a47d-0000-4000-8000-000000000000",
+              "id": "31bd174c-8916-41e1-ae5f-d9e48e22f6b3",
               "name": "Market rent",
               "value": "={{ $json.market_rent }}",
               "type": "number"
             },
             {
-              "id": "a5de065a0-0000-4000-8000-000000000000",
+              "id": "4dbcdd91-33ba-44cd-bf86-09cd83f6f73f",
               "name": "Current rent",
               "value": "={{ $json.current_rent }}",
               "type": "number"
             },
             {
-              "id": "a237c6f0f-0000-4000-8000-000000000000",
+              "id": "b202cace-0dda-48fe-994e-a69dae6a4492",
               "name": "Other charges",
               "value": "={{ $json.other_charges }}",
               "type": "number"
             },
             {
-              "id": "a88ef22fc-0000-4000-8000-000000000000",
+              "id": "c951f872-737c-48ac-8c3f-f7be88efab5b",
               "name": "Lease start",
               "value": "={{ $json.lease_start }}",
               "type": "string"
             },
             {
-              "id": "ad540c5f5-0000-4000-8000-000000000000",
+              "id": "42c46571-f355-44ae-854d-8dfa0d5bd88e",
               "name": "Lease end",
               "value": "={{ $json.lease_end }}",
               "type": "string"
             },
             {
-              "id": "a9432bc12-0000-4000-8000-000000000000",
+              "id": "4b105370-269a-4c23-852d-f82707e5b961",
               "name": "Status",
               "value": "={{ $json.status }}",
               "type": "string"
             },
             {
-              "id": "a714d6e5b-0000-4000-8000-000000000000",
+              "id": "064c957d-46f4-43f0-a4eb-a09dc527f695",
               "name": "Needs review",
               "value": "={{ $json.unsure || $json.flags.length > 0 ? 'yes: ' + ($json.flags.join(', ') || 'unsure') : '' }}",
               "type": "string"
             },
             {
-              "id": "a5adffe41-0000-4000-8000-000000000000",
+              "id": "8f3cb764-9833-407d-8f01-65b23cf9551f",
               "name": "Source file",
               "value": "={{ $('Drive trigger').item.json.name }}",
               "type": "string"
             },
             {
-              "id": "aa39d4fc5-0000-4000-8000-000000000000",
+              "id": "c3e69404-917d-41c4-bc55-777f547651e0",
               "name": "Read ID",
               "value": "={{ $('Read rent roll').item.json.id }}",
               "type": "string"
@@ -316,7 +316,7 @@
         },
         "options": {}
       },
-      "id": "a1d1e001-0000-4000-8000-000000000011",
+      "id": "706baae8-2ed4-4b50-99a4-105fef560492",
       "name": "Sheet columns",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
@@ -346,7 +346,7 @@
         },
         "options": {}
       },
-      "id": "a1d1e001-0000-4000-8000-000000000012",
+      "id": "dc08bc41-7d98-4152-a511-15f0c43542bc",
       "name": "Append to sheet",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
@@ -357,7 +357,7 @@
     },
     {
       "parameters": {},
-      "id": "a1d1e001-0000-4000-8000-000000000013",
+      "id": "92a5a0d3-002b-4a8e-8f11-c269ff625fd0",
       "name": "Skipped",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,

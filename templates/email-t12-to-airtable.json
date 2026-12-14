@@ -7,7 +7,7 @@
         "height": 800,
         "width": 560
       },
-      "id": "b2e2e002-0000-4000-8000-000000000001",
+      "id": "3de8be04-6e58-4579-b191-d3ade75476ba",
       "name": "Overview",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -23,7 +23,7 @@
         "width": 640,
         "color": 7
       },
-      "id": "b2e2e002-0000-4000-8000-000000000002",
+      "id": "4b8ebd04-db69-4dcf-a10d-6421a1488ab2",
       "name": "Note: mail",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -39,7 +39,7 @@
         "width": 460,
         "color": 7
       },
-      "id": "b2e2e002-0000-4000-8000-000000000003",
+      "id": "61bffcbb-e9d2-49a5-948c-1e2961ac2e23",
       "name": "Note: read",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -55,7 +55,7 @@
         "width": 700,
         "color": 7
       },
-      "id": "b2e2e002-0000-4000-8000-000000000004",
+      "id": "6c3f1fde-aea7-4e60-ac20-707513f7d185",
       "name": "Note: write",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -81,7 +81,7 @@
           "downloadAttachments": true
         }
       },
-      "id": "b2e2e002-0000-4000-8000-000000000005",
+      "id": "fb8ebf43-09fd-4b9f-ad2a-9b8f71467851",
       "name": "Gmail trigger",
       "type": "n8n-nodes-base.gmailTrigger",
       "typeVersion": 1.3,
@@ -95,13 +95,13 @@
         "assignments": {
           "assignments": [
             {
-              "id": "aebfa50ce-0000-4000-8000-000000000000",
+              "id": "7c11d218-4af5-41a3-a480-378f15175baf",
               "name": "airtable_base_id",
               "value": "appYOUR_BASE_ID",
               "type": "string"
             },
             {
-              "id": "ac487c847-0000-4000-8000-000000000000",
+              "id": "22a4f78b-d2c7-415c-a62b-9a5938df884e",
               "name": "airtable_table_id",
               "value": "tblYOUR_TABLE_ID",
               "type": "string"
@@ -111,7 +111,7 @@
         "includeOtherFields": true,
         "options": {}
       },
-      "id": "b2e2e002-0000-4000-8000-000000000006",
+      "id": "0a42ccbe-cad8-4b06-b5bf-31e1a3f73c69",
       "name": "Settings",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
@@ -124,7 +124,7 @@
       "parameters": {
         "jsCode": "// Gmail puts every attachment on one item (attachment_0, attachment_1, ...).\n// Make one item per PDF, Excel or CSV attachment, in the \"data\" field the OrigamiPop node reads.\nconst keep = /\\.(pdf|xlsx|xlsm|csv)$/i;\nconst out = [];\nfor (const item of $input.all()) {\n  for (const [key, file] of Object.entries(item.binary ?? {})) {\n    if (!keep.test(file.fileName ?? '')) continue;\n    out.push({\n      json: { subject: item.json.subject ?? '', from: item.json.from?.text ?? '', file_name: file.fileName },\n      binary: { data: file },\n    });\n  }\n}\nreturn out;"
       },
-      "id": "b2e2e002-0000-4000-8000-000000000007",
+      "id": "559f63cb-d3ee-43d4-bd20-03156e4daaa3",
       "name": "One item per attachment",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -141,7 +141,7 @@
         "output": "raw",
         "options": {}
       },
-      "id": "b2e2e002-0000-4000-8000-000000000008",
+      "id": "092565ac-d920-4d94-9211-a241c9e398e9",
       "name": "Read T-12",
       "type": "@origamipop/n8n-nodes-origamipop.origamiPopRentRoll",
       "typeVersion": 1,
@@ -168,7 +168,7 @@
           },
           "conditions": [
             {
-              "id": "a86612bf0-0000-4000-8000-000000000000",
+              "id": "4f93022e-35f2-4500-9ba0-bf3ec17f0d22",
               "leftValue": "={{ $json.result?.t12?.lines?.length ?? 0 }}",
               "rightValue": 0,
               "operator": {
@@ -182,7 +182,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "b2e2e002-0000-4000-8000-000000000009",
+      "id": "77c40b2e-aa4c-4550-8799-3f5b2e0ec89e",
       "name": "Is a T-12?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -196,7 +196,7 @@
         "fieldToSplitOut": "result.t12.lines",
         "options": {}
       },
-      "id": "b2e2e002-0000-4000-8000-000000000010",
+      "id": "42d5edf8-e2c3-4ad0-85f4-f6f3977b601d",
       "name": "Split lines",
       "type": "n8n-nodes-base.splitOut",
       "typeVersion": 1,
@@ -210,61 +210,61 @@
         "assignments": {
           "assignments": [
             {
-              "id": "ac8a841f5-0000-4000-8000-000000000000",
+              "id": "f5541068-8cf4-4b19-b9c6-891bbb7cf814",
               "name": "Property",
               "value": "={{ $('Read T-12').item.json.result.property.name ?? $('One item per attachment').item.json.subject }}",
               "type": "string"
             },
             {
-              "id": "a8e4861e1-0000-4000-8000-000000000000",
+              "id": "47a65262-5c0f-4572-977d-20716cc09fd7",
               "name": "Period",
               "value": "={{ ($('Read T-12').item.json.result.t12.months ?? []).length ? ($('Read T-12').item.json.result.t12.months[0] ?? '?') + ' to ' + ($('Read T-12').item.json.result.t12.months.at(-1) ?? '?') : '' }}",
               "type": "string"
             },
             {
-              "id": "a00242414-0000-4000-8000-000000000000",
+              "id": "2b2b73e3-a317-42f9-a9e8-365dee1a4f10",
               "name": "Line",
               "value": "={{ $json.label }}",
               "type": "string"
             },
             {
-              "id": "ad8a816c5-0000-4000-8000-000000000000",
+              "id": "e72e104c-1a67-41fc-a303-d0655952b391",
               "name": "Section",
               "value": "={{ $json.section }}",
               "type": "string"
             },
             {
-              "id": "a06dd211e-0000-4000-8000-000000000000",
+              "id": "a79c5878-6c81-4e23-9bc3-fd394a186bea",
               "name": "Category",
               "value": "={{ $json.category }}",
               "type": "string"
             },
             {
-              "id": "a04d3eb24-0000-4000-8000-000000000000",
+              "id": "606ca8e2-5bc3-421a-908e-e315255c0ae2",
               "name": "Total",
               "value": "={{ $json.total }}",
               "type": "number"
             },
             {
-              "id": "aacee27ed-0000-4000-8000-000000000000",
+              "id": "a5d82673-e7f2-4b7a-a15f-2677d2244132",
               "name": "Monthly",
               "value": "={{ ($json.monthly ?? []).map((v, i) => ($('Read T-12').item.json.result.t12.months[i] ?? 'Month ' + (i + 1)) + ': ' + v).join('\\n') }}",
               "type": "string"
             },
             {
-              "id": "a714d6e5b-0000-4000-8000-000000000000",
+              "id": "064c957d-46f4-43f0-a4eb-a09dc527f695",
               "name": "Needs review",
               "value": "={{ $json.unsure || $json.flags.length > 0 ? 'yes: ' + ($json.flags.join(', ') || 'unsure') : '' }}",
               "type": "string"
             },
             {
-              "id": "a5adffe41-0000-4000-8000-000000000000",
+              "id": "8f3cb764-9833-407d-8f01-65b23cf9551f",
               "name": "Source file",
               "value": "={{ $('One item per attachment').item.json.file_name }}",
               "type": "string"
             },
             {
-              "id": "aa39d4fc5-0000-4000-8000-000000000000",
+              "id": "c3e69404-917d-41c4-bc55-777f547651e0",
               "name": "Read ID",
               "value": "={{ $('Read T-12').item.json.id }}",
               "type": "string"
@@ -273,7 +273,7 @@
         },
         "options": {}
       },
-      "id": "b2e2e002-0000-4000-8000-000000000011",
+      "id": "b54fc7ea-c50b-4264-97e3-e4eaa68197ef",
       "name": "Record fields",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
@@ -305,7 +305,7 @@
           "typecast": true
         }
       },
-      "id": "b2e2e002-0000-4000-8000-000000000012",
+      "id": "1808fd56-a5a8-489e-89f4-3ac53a9a2316",
       "name": "Create Airtable records",
       "type": "n8n-nodes-base.airtable",
       "typeVersion": 2.1,
@@ -316,7 +316,7 @@
     },
     {
       "parameters": {},
-      "id": "b2e2e002-0000-4000-8000-000000000013",
+      "id": "bd5364e8-be46-4a08-af7b-7b7712462743",
       "name": "Skipped",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,

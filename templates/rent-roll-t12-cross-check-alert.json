@@ -1,0 +1,521 @@
+{
+  "name": "Cross-check a rent roll against its T-12 and email an alert with OrigamiPop",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Cross-check a rent roll against its T-12 and get an alert\n\n### How it works\n1. A form takes a deal's rent roll and T-12 (PDF, scan, Excel or CSV).\n2. The OrigamiPop node reads both files, then cross-checks them:\n   - in-place rent x 12 vs T-12 rental income\n   - rent roll vacancy vs T-12 vacancy\n   - market rent vs T-12 gross potential rent\n   Each check passes, warns (outside the tolerance) or can't be checked.\n3. If any check warns, you get an email with each check and its numbers.\n4. The form shows the same result to whoever uploaded the files.\n\n### Setup\n1. **Needs the community node** [@origamipop/n8n-nodes-origamipop](https://www.npmjs.com/package/@origamipop/n8n-nodes-origamipop). Self-hosted: Settings > Community nodes > Install > `@origamipop/n8n-nodes-origamipop`.\n2. Create an **OrigamiPop API** credential with your key. No key yet? [Get a free key](https://origamipop.app/api/?utm_source=n8n&utm_medium=listing&utm_campaign=202612-n8n-templates) (5 free reads, no sign-up). After that it's $1 a document. Each run uses 2 reads.\n3. Connect a Gmail credential (or swap the email node for Slack or Outlook).\n4. In **Settings**, set the address that gets the alerts.\n5. In **Upload form**, create a Basic Auth credential (a username and password you share with your team). Anyone who can submit the form spends your reads, so keep it on.\n6. Publish (activate) the workflow and share the form's production URL.\n\n### Customization\nChange the tolerances in your own follow-up logic: every check returns both figures and the difference. Feed the read IDs to the node's **Get Read** operation for the full Excel output (results are kept for 1 hour).\n\nTested with @origamipop/n8n-nodes-origamipop 0.1.1 on n8n 2.50.9.",
+        "height": 740,
+        "width": 540
+      },
+      "id": "c3c3c003-0000-4000-8000-000000000001",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -600,
+        -280
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Read both files\nTwo reads (5 free, then $1 each).",
+        "height": 480,
+        "width": 740,
+        "color": 7
+      },
+      "id": "c3c3c003-0000-4000-8000-000000000002",
+      "name": "Note: read",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Cross-check\nCompares the two reads; no extra charge. A failed read goes to the error page.",
+        "height": 480,
+        "width": 640,
+        "color": 7
+      },
+      "id": "c3c3c003-0000-4000-8000-000000000003",
+      "name": "Note: check",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        780,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Alert and answer\nEmail only when a check warns; the form always shows the result.",
+        "height": 520,
+        "width": 460,
+        "color": 7
+      },
+      "id": "c3c3c003-0000-4000-8000-000000000004",
+      "name": "Note: alert",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1460,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "formTitle": "Rent roll vs T-12 check",
+        "formDescription": "Upload a rent roll and the T-12 for the same property. Takes 1 to 3 minutes.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Deal name",
+              "placeholder": "e.g. Maple Court Apartments",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Rent roll",
+              "fieldType": "file",
+              "multipleFiles": false,
+              "acceptFileTypes": ".pdf,.xlsx,.xlsm,.csv",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "T-12",
+              "fieldType": "file",
+              "multipleFiles": false,
+              "acceptFileTypes": ".pdf,.xlsx,.xlsm,.csv",
+              "requiredField": true
+            }
+          ]
+        },
+        "authentication": "basicAuth",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "c3c3c003-0000-4000-8000-000000000005",
+      "name": "Upload form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.3,
+      "position": [
+        40,
+        0
+      ],
+      "webhookId": "c3c3c003-0000-4000-8000-00000000f0f0",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "",
+          "name": "Form login"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "adb1ac2f9-0000-4000-8000-000000000000",
+              "name": "alert_email",
+              "value": "you@example.com",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "c3c3c003-0000-4000-8000-000000000006",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "operation": "read",
+        "binaryPropertyName": "Rent_roll",
+        "output": "raw",
+        "options": {}
+      },
+      "id": "c3c3c003-0000-4000-8000-000000000007",
+      "name": "Read rent roll",
+      "type": "@origamipop/n8n-nodes-origamipop.origamiPopRentRoll",
+      "typeVersion": 1,
+      "position": [
+        420,
+        -100
+      ],
+      "credentials": {
+        "origamiPopApi": {
+          "id": "",
+          "name": "OrigamiPop API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "operation": "read",
+        "binaryPropertyName": "T_12",
+        "output": "raw",
+        "options": {}
+      },
+      "id": "c3c3c003-0000-4000-8000-000000000008",
+      "name": "Read T-12",
+      "type": "@origamipop/n8n-nodes-origamipop.origamiPopRentRoll",
+      "typeVersion": 1,
+      "position": [
+        420,
+        180
+      ],
+      "credentials": {
+        "origamiPopApi": {
+          "id": "",
+          "name": "OrigamiPop API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "chooseBranch",
+        "useDataOfInput": 1
+      },
+      "id": "c3c3c003-0000-4000-8000-000000000009",
+      "name": "Wait for both",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        640,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "operation": "crossCheck",
+        "rentRollReadId": "={{ $('Read rent roll').first().json.id }}",
+        "t12ReadId": "={{ $('Read T-12').first().json.id }}"
+      },
+      "id": "c3c3c003-0000-4000-8000-000000000010",
+      "name": "Cross-check",
+      "type": "@origamipop/n8n-nodes-origamipop.origamiPopRentRoll",
+      "typeVersion": 1,
+      "position": [
+        860,
+        40
+      ],
+      "credentials": {
+        "origamiPopApi": {
+          "id": "",
+          "name": "OrigamiPop API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a5f758998-0000-4000-8000-000000000000",
+              "leftValue": "={{ $json.cross_checks }}",
+              "rightValue": "",
+              "operator": {
+                "type": "array",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "c3c3c003-0000-4000-8000-000000000011",
+      "name": "Checked?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1060,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a002efc6c-0000-4000-8000-000000000000",
+              "name": "deal",
+              "value": "={{ $('Upload form').item.json['Deal name'] }}",
+              "type": "string"
+            },
+            {
+              "id": "aaf85a79e-0000-4000-8000-000000000000",
+              "name": "deal_html",
+              "value": "={{ String($('Upload form').item.json['Deal name']).replace(/[&<>\"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' })[ch]) }}",
+              "type": "string"
+            },
+            {
+              "id": "a14ee49d9-0000-4000-8000-000000000000",
+              "name": "verdict",
+              "value": "={{ $json.all_within_tolerance === true ? 'All checks pass' : $json.all_within_tolerance === false ? 'Check these numbers' : 'Nothing could be checked' }}",
+              "type": "string"
+            },
+            {
+              "id": "aa64eb57c-0000-4000-8000-000000000000",
+              "name": "table_html",
+              "value": "={{ '<table border=\"1\" cellpadding=\"6\" style=\"border-collapse:collapse\"><tr><th>Check</th><th>Result</th><th>Detail</th></tr>' + $json.cross_checks.map(c => '<tr><td>' + c.name + '</td><td>' + c.result + '</td><td>' + c.detail + '</td></tr>').join('') + '</table>' }}",
+              "type": "string"
+            },
+            {
+              "id": "a10d0131e-0000-4000-8000-000000000000",
+              "name": "no_warning",
+              "value": "={{ $json.all_within_tolerance !== false }}",
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c3c3c003-0000-4000-8000-000000000012",
+      "name": "Summary",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a0b5467f7-0000-4000-8000-000000000000",
+              "leftValue": "={{ $json.no_warning }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "c3c3c003-0000-4000-8000-000000000013",
+      "name": "Any warning?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1480,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Settings').first().json.alert_email }}",
+        "subject": "={{ $json.deal }}: rent roll and T-12 don't agree",
+        "message": "={{ '<p>' + $json.deal_html + ': ' + $json.verdict + '.</p>' + $json.table_html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "c3c3c003-0000-4000-8000-000000000014",
+      "name": "Email alert",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1700,
+        -40
+      ],
+      "webhookId": "c3c3c003-0000-4000-8000-00000000e0e0",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "={{ $json.verdict }}",
+        "completionMessage": "={{ $json.table_html }}",
+        "options": {}
+      },
+      "id": "c3c3c003-0000-4000-8000-000000000015",
+      "name": "Show result",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 1,
+      "position": [
+        1700,
+        200
+      ],
+      "webhookId": "c3c3c003-0000-4000-8000-00000000d0d0"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Couldn't check these files",
+        "completionMessage": "={{ $('Read rent roll').first().json.error ?? $('Read T-12').first().json.error ?? $json.error }}",
+        "options": {}
+      },
+      "id": "c3c3c003-0000-4000-8000-000000000016",
+      "name": "Read failed",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 1,
+      "position": [
+        1240,
+        220
+      ],
+      "webhookId": "c3c3c003-0000-4000-8000-00000000c0c0"
+    }
+  ],
+  "connections": {
+    "Upload form": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Read rent roll",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read T-12",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read rent roll": {
+      "main": [
+        [
+          {
+            "node": "Wait for both",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read T-12": {
+      "main": [
+        [
+          {
+            "node": "Wait for both",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Wait for both": {
+      "main": [
+        [
+          {
+            "node": "Cross-check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cross-check": {
+      "main": [
+        [
+          {
+            "node": "Checked?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Checked?": {
+      "main": [
+        [
+          {
+            "node": "Summary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summary": {
+      "main": [
+        [
+          {
+            "node": "Any warning?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Show result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any warning?": {
+      "main": [
+        [
+          {
+            "node": "Email alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

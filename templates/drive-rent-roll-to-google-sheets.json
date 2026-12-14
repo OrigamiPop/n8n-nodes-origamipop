@@ -1,0 +1,464 @@
+{
+  "name": "Read rent roll PDFs from Google Drive into Google Sheets with OrigamiPop",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Rent roll PDFs from Google Drive into a Google Sheet\n\n### How it works\n1. Watches one Google Drive folder for new files.\n2. Downloads each new rent roll (PDF, scan, Excel or CSV).\n3. The OrigamiPop node reads it: one row per unit with unit type, beds, baths, square feet, market rent, current rent, lease dates and status. Rows the reader isn't sure of are marked.\n4. Appends one sheet row per unit, with the property, the source file and a \"needs review\" column.\n\nFiles that aren't rent rolls (a T-12 on its own, for example) and failed reads go to the \"Skipped\" branch (the reason is in its `error` or `message` field). Any file the API reads uses a read, so keep the folder for rent rolls.\n\n### Setup\n1. **Needs the community node** [@origamipop/n8n-nodes-origamipop](https://www.npmjs.com/package/@origamipop/n8n-nodes-origamipop). Self-hosted: Settings > Community nodes > Install > `@origamipop/n8n-nodes-origamipop`.\n2. Create an **OrigamiPop API** credential with your key. No key yet? [Get a free key](https://origamipop.app/api/?utm_source=n8n&utm_medium=listing&utm_campaign=202612-n8n-templates) (5 free reads, no sign-up). After that it's $1 a document.\n3. Connect Google Drive and Google Sheets credentials.\n4. In **Drive trigger**, pick the folder to watch.\n5. In **Settings**, paste the URL of your Google Sheet and the tab name. An empty tab gets a header row on the first run.\n\n### Customization\nFor commercial rent rolls, turn on **Include Tenant Names** in the read node's options (off by default) and add a Tenant column in **Sheet columns** set to `{{ $json.tenant_name }}`. Remove any columns you don't need.\n\nTested with @origamipop/n8n-nodes-origamipop 0.1.1 on n8n 2.50.9.",
+        "height": 720,
+        "width": 520
+      },
+      "id": "a1d1e001-0000-4000-8000-000000000001",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Watch the folder\nNew file in the folder, then download it.",
+        "height": 300,
+        "width": 500,
+        "color": 7
+      },
+      "id": "a1d1e001-0000-4000-8000-000000000002",
+      "name": "Note: watch",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Read the rent roll\nOne read per file (5 free, then $1 each). Takes about 20-90 s; scans take longer.",
+        "height": 300,
+        "width": 460,
+        "color": 7
+      },
+      "id": "a1d1e001-0000-4000-8000-000000000003",
+      "name": "Note: read",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        540,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. One row per unit\nSplit the units, pick the columns, append to the sheet.",
+        "height": 300,
+        "width": 700,
+        "color": 7
+      },
+      "id": "a1d1e001-0000-4000-8000-000000000004",
+      "name": "Note: write",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "triggerOn": "specificFolder",
+        "folderToWatch": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "event": "fileCreated",
+        "options": {}
+      },
+      "id": "a1d1e001-0000-4000-8000-000000000005",
+      "name": "Drive trigger",
+      "type": "n8n-nodes-base.googleDriveTrigger",
+      "typeVersion": 1,
+      "position": [
+        40,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a5ff68a8f-0000-4000-8000-000000000000",
+              "name": "sheet_url",
+              "value": "https://docs.google.com/spreadsheets/d/YOUR_SHEET_ID/edit",
+              "type": "string"
+            },
+            {
+              "id": "a5ff684b5-0000-4000-8000-000000000000",
+              "name": "sheet_tab",
+              "value": "Rent roll",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "a1d1e001-0000-4000-8000-000000000006",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $('Drive trigger').item.json.id }}",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "id": "a1d1e001-0000-4000-8000-000000000007",
+      "name": "Download file",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        360,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "operation": "read",
+        "binaryPropertyName": "data",
+        "output": "raw",
+        "options": {}
+      },
+      "id": "a1d1e001-0000-4000-8000-000000000008",
+      "name": "Read rent roll",
+      "type": "@origamipop/n8n-nodes-origamipop.origamiPopRentRoll",
+      "typeVersion": 1,
+      "position": [
+        600,
+        0
+      ],
+      "credentials": {
+        "origamiPopApi": {
+          "id": "",
+          "name": "OrigamiPop API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "af76b0716-0000-4000-8000-000000000000",
+              "leftValue": "={{ $json.result?.rent_roll?.units?.length ?? 0 }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "a1d1e001-0000-4000-8000-000000000009",
+      "name": "Has units?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        840,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "result.rent_roll.units",
+        "options": {}
+      },
+      "id": "a1d1e001-0000-4000-8000-000000000010",
+      "name": "Split units",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        1080,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ac8a841f5-0000-4000-8000-000000000000",
+              "name": "Property",
+              "value": "={{ $('Read rent roll').item.json.result.property.name }}",
+              "type": "string"
+            },
+            {
+              "id": "a03c8c465-0000-4000-8000-000000000000",
+              "name": "As of",
+              "value": "={{ $('Read rent roll').item.json.result.property.as_of_date }}",
+              "type": "string"
+            },
+            {
+              "id": "a00284da4-0000-4000-8000-000000000000",
+              "name": "Unit",
+              "value": "={{ $json.unit }}",
+              "type": "string"
+            },
+            {
+              "id": "a57d41836-0000-4000-8000-000000000000",
+              "name": "Unit type",
+              "value": "={{ $json.unit_type }}",
+              "type": "string"
+            },
+            {
+              "id": "a001f8832-0000-4000-8000-000000000000",
+              "name": "Beds",
+              "value": "={{ $json.beds }}",
+              "type": "number"
+            },
+            {
+              "id": "a03cfe7c0-0000-4000-8000-000000000000",
+              "name": "Baths",
+              "value": "={{ $json.baths }}",
+              "type": "number"
+            },
+            {
+              "id": "a04c581b0-0000-4000-8000-000000000000",
+              "name": "Sq ft",
+              "value": "={{ $json.sqft }}",
+              "type": "number"
+            },
+            {
+              "id": "a70f4a47d-0000-4000-8000-000000000000",
+              "name": "Market rent",
+              "value": "={{ $json.market_rent }}",
+              "type": "number"
+            },
+            {
+              "id": "a5de065a0-0000-4000-8000-000000000000",
+              "name": "Current rent",
+              "value": "={{ $json.current_rent }}",
+              "type": "number"
+            },
+            {
+              "id": "a237c6f0f-0000-4000-8000-000000000000",
+              "name": "Other charges",
+              "value": "={{ $json.other_charges }}",
+              "type": "number"
+            },
+            {
+              "id": "a88ef22fc-0000-4000-8000-000000000000",
+              "name": "Lease start",
+              "value": "={{ $json.lease_start }}",
+              "type": "string"
+            },
+            {
+              "id": "ad540c5f5-0000-4000-8000-000000000000",
+              "name": "Lease end",
+              "value": "={{ $json.lease_end }}",
+              "type": "string"
+            },
+            {
+              "id": "a9432bc12-0000-4000-8000-000000000000",
+              "name": "Status",
+              "value": "={{ $json.status }}",
+              "type": "string"
+            },
+            {
+              "id": "a714d6e5b-0000-4000-8000-000000000000",
+              "name": "Needs review",
+              "value": "={{ $json.unsure || $json.flags.length > 0 ? 'yes: ' + ($json.flags.join(', ') || 'unsure') : '' }}",
+              "type": "string"
+            },
+            {
+              "id": "a5adffe41-0000-4000-8000-000000000000",
+              "name": "Source file",
+              "value": "={{ $('Drive trigger').item.json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "aa39d4fc5-0000-4000-8000-000000000000",
+              "name": "Read ID",
+              "value": "={{ $('Read rent roll').item.json.id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1d1e001-0000-4000-8000-000000000011",
+      "name": "Sheet columns",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1280,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Settings').first().json.sheet_url }}",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('Settings').first().json.sheet_tab }}",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "a1d1e001-0000-4000-8000-000000000012",
+      "name": "Append to sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1500,
+        -40
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "a1d1e001-0000-4000-8000-000000000013",
+      "name": "Skipped",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1080,
+        140
+      ]
+    }
+  ],
+  "connections": {
+    "Drive trigger": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Download file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file": {
+      "main": [
+        [
+          {
+            "node": "Read rent roll",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read rent roll": {
+      "main": [
+        [
+          {
+            "node": "Has units?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has units?": {
+      "main": [
+        [
+          {
+            "node": "Split units",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Skipped",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split units": {
+      "main": [
+        [
+          {
+            "node": "Sheet columns",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sheet columns": {
+      "main": [
+        [
+          {
+            "node": "Append to sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

@@ -1,0 +1,423 @@
+{
+  "name": "Read T-12 attachments from Gmail into Airtable with OrigamiPop",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## T-12 operating statements from email into Airtable\n\n### How it works\n1. Checks Gmail every minute for new mail with a label you choose (for example `t12`).\n2. Splits the attachments into one item each and keeps PDFs, Excel and CSV files.\n3. The OrigamiPop node reads each one. A T-12 comes back as one row per account line: label, section, a standard category (rental income, payroll, utilities, real estate taxes...), the 12 monthly amounts and the total.\n4. Creates one Airtable record per line, with the property, the period and a \"needs review\" flag.\n\nAttachments that aren't T-12s and failed reads go to the \"Skipped\" branch (the reason is in its `error` or `message` field). Any file the API reads uses a read, so label only deal mail.\n\n### Setup\n1. **Needs the community node** [@origamipop/n8n-nodes-origamipop](https://www.npmjs.com/package/@origamipop/n8n-nodes-origamipop). Self-hosted: Settings > Community nodes > Install > `@origamipop/n8n-nodes-origamipop`.\n2. Create an **OrigamiPop API** credential with your key. No key yet? [Get a free key](https://origamipop.app/api/?utm_source=n8n&utm_medium=listing&utm_campaign=202612-n8n-templates) (5 free reads, no sign-up). After that it's $1 a document.\n3. Connect Gmail and Airtable credentials.\n4. In Gmail, make a filter that labels deal mail with your label, and put that label in **Gmail trigger** > Search. In **Settings**, set your Airtable base ID and table ID (both are in the table's URL: `app...` and `tbl...`).\n5. In the table, create these fields: Property, Period, Line, Section, Category, Total (number), Monthly (long text), Needs review, Source file, Read ID.\n\n### Customization\nGroup by Category in Airtable for a quick expense breakdown, or link records to a Deals table.\n\nTested with @origamipop/n8n-nodes-origamipop 0.1.1 on n8n 2.50.9.",
+        "height": 800,
+        "width": 560
+      },
+      "id": "b2e2e002-0000-4000-8000-000000000001",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -620,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. New labelled mail\nOne item per attachment; other file types are dropped.",
+        "height": 300,
+        "width": 640,
+        "color": 7
+      },
+      "id": "b2e2e002-0000-4000-8000-000000000002",
+      "name": "Note: mail",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Read the T-12\nOne read per file (5 free, then $1 each). Takes about 20-90 s; scans take longer.",
+        "height": 300,
+        "width": 460,
+        "color": 7
+      },
+      "id": "b2e2e002-0000-4000-8000-000000000003",
+      "name": "Note: read",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        680,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. One record per line\nSplit the lines, pick the fields, create records.",
+        "height": 300,
+        "width": 700,
+        "color": 7
+      },
+      "id": "b2e2e002-0000-4000-8000-000000000004",
+      "name": "Note: write",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1180,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "q": "label:t12 has:attachment"
+        },
+        "options": {
+          "downloadAttachments": true
+        }
+      },
+      "id": "b2e2e002-0000-4000-8000-000000000005",
+      "name": "Gmail trigger",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        40,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "aebfa50ce-0000-4000-8000-000000000000",
+              "name": "airtable_base_id",
+              "value": "appYOUR_BASE_ID",
+              "type": "string"
+            },
+            {
+              "id": "ac487c847-0000-4000-8000-000000000000",
+              "name": "airtable_table_id",
+              "value": "tblYOUR_TABLE_ID",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "b2e2e002-0000-4000-8000-000000000006",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Gmail puts every attachment on one item (attachment_0, attachment_1, ...).\n// Make one item per PDF, Excel or CSV attachment, in the \"data\" field the OrigamiPop node reads.\nconst keep = /\\.(pdf|xlsx|xlsm|csv)$/i;\nconst out = [];\nfor (const item of $input.all()) {\n  for (const [key, file] of Object.entries(item.binary ?? {})) {\n    if (!keep.test(file.fileName ?? '')) continue;\n    out.push({\n      json: { subject: item.json.subject ?? '', from: item.json.from?.text ?? '', file_name: file.fileName },\n      binary: { data: file },\n    });\n  }\n}\nreturn out;"
+      },
+      "id": "b2e2e002-0000-4000-8000-000000000007",
+      "name": "One item per attachment",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        420,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "operation": "read",
+        "binaryPropertyName": "data",
+        "output": "raw",
+        "options": {}
+      },
+      "id": "b2e2e002-0000-4000-8000-000000000008",
+      "name": "Read T-12",
+      "type": "@origamipop/n8n-nodes-origamipop.origamiPopRentRoll",
+      "typeVersion": 1,
+      "position": [
+        740,
+        0
+      ],
+      "credentials": {
+        "origamiPopApi": {
+          "id": "",
+          "name": "OrigamiPop API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a86612bf0-0000-4000-8000-000000000000",
+              "leftValue": "={{ $json.result?.t12?.lines?.length ?? 0 }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "b2e2e002-0000-4000-8000-000000000009",
+      "name": "Is a T-12?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        980,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "result.t12.lines",
+        "options": {}
+      },
+      "id": "b2e2e002-0000-4000-8000-000000000010",
+      "name": "Split lines",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        1220,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ac8a841f5-0000-4000-8000-000000000000",
+              "name": "Property",
+              "value": "={{ $('Read T-12').item.json.result.property.name ?? $('One item per attachment').item.json.subject }}",
+              "type": "string"
+            },
+            {
+              "id": "a8e4861e1-0000-4000-8000-000000000000",
+              "name": "Period",
+              "value": "={{ ($('Read T-12').item.json.result.t12.months ?? []).length ? ($('Read T-12').item.json.result.t12.months[0] ?? '?') + ' to ' + ($('Read T-12').item.json.result.t12.months.at(-1) ?? '?') : '' }}",
+              "type": "string"
+            },
+            {
+              "id": "a00242414-0000-4000-8000-000000000000",
+              "name": "Line",
+              "value": "={{ $json.label }}",
+              "type": "string"
+            },
+            {
+              "id": "ad8a816c5-0000-4000-8000-000000000000",
+              "name": "Section",
+              "value": "={{ $json.section }}",
+              "type": "string"
+            },
+            {
+              "id": "a06dd211e-0000-4000-8000-000000000000",
+              "name": "Category",
+              "value": "={{ $json.category }}",
+              "type": "string"
+            },
+            {
+              "id": "a04d3eb24-0000-4000-8000-000000000000",
+              "name": "Total",
+              "value": "={{ $json.total }}",
+              "type": "number"
+            },
+            {
+              "id": "aacee27ed-0000-4000-8000-000000000000",
+              "name": "Monthly",
+              "value": "={{ ($json.monthly ?? []).map((v, i) => ($('Read T-12').item.json.result.t12.months[i] ?? 'Month ' + (i + 1)) + ': ' + v).join('\\n') }}",
+              "type": "string"
+            },
+            {
+              "id": "a714d6e5b-0000-4000-8000-000000000000",
+              "name": "Needs review",
+              "value": "={{ $json.unsure || $json.flags.length > 0 ? 'yes: ' + ($json.flags.join(', ') || 'unsure') : '' }}",
+              "type": "string"
+            },
+            {
+              "id": "a5adffe41-0000-4000-8000-000000000000",
+              "name": "Source file",
+              "value": "={{ $('One item per attachment').item.json.file_name }}",
+              "type": "string"
+            },
+            {
+              "id": "aa39d4fc5-0000-4000-8000-000000000000",
+              "name": "Read ID",
+              "value": "={{ $('Read T-12').item.json.id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b2e2e002-0000-4000-8000-000000000011",
+      "name": "Record fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1420,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "value": "={{ $('Settings').first().json.airtable_base_id }}",
+          "mode": "id"
+        },
+        "table": {
+          "__rl": true,
+          "value": "={{ $('Settings').first().json.airtable_table_id }}",
+          "mode": "id"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "id": "b2e2e002-0000-4000-8000-000000000012",
+      "name": "Create Airtable records",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        1640,
+        -40
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "b2e2e002-0000-4000-8000-000000000013",
+      "name": "Skipped",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1220,
+        140
+      ]
+    }
+  ],
+  "connections": {
+    "Gmail trigger": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "One item per attachment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per attachment": {
+      "main": [
+        [
+          {
+            "node": "Read T-12",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read T-12": {
+      "main": [
+        [
+          {
+            "node": "Is a T-12?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is a T-12?": {
+      "main": [
+        [
+          {
+            "node": "Split lines",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Skipped",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split lines": {
+      "main": [
+        [
+          {
+            "node": "Record fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record fields": {
+      "main": [
+        [
+          {
+            "node": "Create Airtable records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

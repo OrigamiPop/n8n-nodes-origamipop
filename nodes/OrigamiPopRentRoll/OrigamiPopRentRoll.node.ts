@@ -383,11 +383,14 @@ export class OrigamiPopRentRoll implements INodeType {
 				if (this.continueOnFail()) {
 					const description = (error as { description?: string }).description;
 					const readId = context?.readId;
+					// Only the keys error / message / details: n8n's Error output ("On Error: Continue (using error
+					// output)") routes an item by its JSON only when it holds nothing else. (An item-level `error` would
+					// route too, but n8n then cuts the JSON down to `error` and the read ID would be lost.)
 					returnData.push({
 						json: {
 							error: (error as Error).message,
-							...(description ? { description } : {}),
-							...(typeof readId === 'string' ? { id: readId } : {}),
+							...(description ? { message: description } : {}),
+							...(typeof readId === 'string' ? { details: { id: readId } } : {}),
 						},
 						pairedItem: { item: i },
 					});
@@ -525,15 +528,17 @@ async function readDocument(this: IExecuteFunctions, i: number): Promise<INodeEx
 
 	if (read.status === 'failed') {
 		const err = (read.error ?? {}) as IDataObject;
+		const failMessage =
+			typeof err.message === 'string' && err.message ? err.message : 'The read failed';
 		throw new NodeApiError(
 			this.getNode(),
 			{
 				code: String(err.code ?? 'read_failed'),
-				message: String(err.message ?? 'The read failed'),
+				message: failMessage,
 				id,
 			},
 			{
-				message: String(err.message ?? 'The read failed'),
+				message: failMessage,
 				description: `Read ${id} failed with code ${String(err.code ?? 'read_failed')}. ${
 					read.refunded ? 'The read was refunded.' : ''
 				}`.trim(),

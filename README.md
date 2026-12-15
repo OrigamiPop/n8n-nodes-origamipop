@@ -60,7 +60,10 @@ many reads the key has left. The key is sent as `Authorization: Bearer <key>`. T
   the time is up, the node returns the read ID and status. Fetch it later with **Get Read** (results are kept for
   1 hour).
 - A failed read stops the workflow with the API's message, unless the node's **On Error** setting says to continue.
-  Reads that fail before the AI runs are refunded.
+  Reads that fail before the AI runs are refunded. When the node continues, the failed item holds `error` (what went
+  wrong), `message` (more detail, when there is any) and, if a read was already charged but the wait failed,
+  `details.id`: fetch that one with **Get Read** instead of reading the file again. With **Continue (using error
+  output)** these items go to the node's Error output.
 
 ### Get Read
 

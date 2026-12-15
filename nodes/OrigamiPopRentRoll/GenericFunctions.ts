@@ -13,7 +13,7 @@ import { NodeApiError, NodeOperationError, sleep } from 'n8n-workflow';
 export const API_BASE_URL = 'https://api.origamipop.app';
 export const CREDENTIAL_NAME = 'origamiPopApi';
 /** Keep in step with package.json "version" (test/multipart.test.mjs checks it). */
-export const PACKAGE_VERSION = '0.1.1';
+export const PACKAGE_VERSION = '0.1.2';
 export const USER_AGENT = `n8n-nodes-origamipop/${PACKAGE_VERSION}`;
 
 /** Retries for 429 and 503 answers, and the longest single wait we honour. */
@@ -107,7 +107,10 @@ export function apiError(
 ): NodeApiError {
 	const err = parseApiError(response.body);
 	const code = err?.code ?? 'http_error';
-	const message = err?.message ?? `The OrigamiPop API answered HTTP ${response.statusCode}`;
+	const message =
+		typeof err?.message === 'string' && err.message
+			? err.message
+			: `The OrigamiPop API answered HTTP ${response.statusCode}`;
 	const errorBody: JsonObject = {
 		code,
 		message,

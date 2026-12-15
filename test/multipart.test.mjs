@@ -275,10 +275,12 @@ test('a poll error after a paid upload keeps the read ID', async () => {
 	);
 	const [[item]] = await execute(ctx);
 	assert.equal(ctx.calls.length, 3);
-	assert.equal(item.json.id, READ_ID);
+	assert.equal(item.json.details.id, READ_ID);
 	assert.equal(item.json.error, 'That API key is not valid');
-	assert.match(item.json.description, new RegExp(`Read ${READ_ID} was charged`));
-	assert.match(item.json.description, /Get Read/);
+	// Only error/message/details, so n8n's Error output takes the item.
+	assert.deepEqual(Object.keys(item.json).sort(), ['details', 'error', 'message']);
+	assert.match(item.json.message, new RegExp(`Read ${READ_ID} was charged`));
+	assert.match(item.json.message, /Get Read/);
 });
 
 test('polling stays inside Max Wait when the API keeps answering 503', async () => {

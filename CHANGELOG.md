@@ -1,6 +1,15 @@
 <!-- ✦ OrigamiPop: imagined by a human, built by AI. -->
 # Changelog
 
+## 0.1.2 (2026-12-15)
+
+- With "On Error: Continue (using error output)", failed items now go to the Error output (before, they went to
+  the regular output). For this, a failed item's JSON holds only `error`, `message` and `details`:
+  - `description` is now `message`.
+  - The ID of a charged read whose wait failed is now `details.id` (was `id`).
+  - `error` is unchanged.
+  - Breaking for workflows on "Continue" that read `description` or `id` from a failed item.
+
 ## 0.1.1 (2026-12-12)
 
 - Output, Format and Table are marked required (they always have a default; n8n's package scanner asked for it).

@@ -138,7 +138,7 @@ income), pass (vacancy within 5 points) and warn (market rent 26.4% above gross 
 Each document read costs 1 read. Get Read, Cross-Check and Account are free.
 
 - 5 free reads per key, no sign-up.
-- 25 reads for $25, or 100 for $100. Prepaid reads never expire.
+- 25 reads for $25, or 100 for $85. Prepaid reads never expire.
 - $79 a month for 300 reads.
 
 See [origamipop.app/api](https://origamipop.app/api/).

@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## T-12 operating statements from email into Airtable\n\n### How it works\n1. Checks Gmail every minute for new mail with a label you choose (for example `t12`).\n2. Splits the attachments into one item each and keeps PDFs, Excel and CSV files.\n3. The OrigamiPop node reads each one. A T-12 comes back as one row per account line: label, section, a standard category (rental income, payroll, utilities, real estate taxes...), the 12 monthly amounts and the total.\n4. Creates one Airtable record per line, with the property, the period and a \"needs review\" flag.\n\nAttachments that aren't T-12s and failed reads go to the \"Skipped\" branch (the reason is in its `error` or `message` field). Any file the API reads uses a read, so label only deal mail.\n\n### Setup\n1. **Needs the community node** [@origamipop/n8n-nodes-origamipop](https://www.npmjs.com/package/@origamipop/n8n-nodes-origamipop). Self-hosted: Settings > Community nodes > Install > `@origamipop/n8n-nodes-origamipop`.\n2. Create an **OrigamiPop API** credential with your key. No key yet? [Get a free key](https://origamipop.app/api/?utm_source=n8n&utm_medium=listing&utm_campaign=202612-n8n-templates) (5 free reads, no sign-up). After that it's $1 a document.\n3. Connect Gmail and Airtable credentials.\n4. In Gmail, make a filter that labels deal mail with your label, and put that label in **Gmail trigger** > Search. In **Settings**, set your Airtable base ID and table ID (both are in the table's URL: `app...` and `tbl...`).\n5. In the table, create these fields: Property, Period, Line, Section, Category, Total (number), Monthly (long text), Needs review, Source file, Read ID.\n\n### Customization\nGroup by Category in Airtable for a quick expense breakdown, or link records to a Deals table.\n\nTested with @origamipop/n8n-nodes-origamipop 0.1.1 on n8n 2.50.9.",
+        "content": "## T-12 operating statements from email into Airtable\n\n### How it works\n1. Checks Gmail every minute for new mail with a label you choose (for example `t12`).\n2. Splits the attachments into one item each and keeps PDFs, Excel and CSV files.\n3. The OrigamiPop node reads each one. A T-12 comes back as one row per account line: label, section, a standard category (rental income, payroll, utilities, real estate taxes...), the 12 monthly amounts and the total.\n4. Creates one Airtable record per line, with the property, the period and a \"needs review\" flag.\n\nAttachments that aren't T-12s and failed reads go to the \"Skipped\" branch (the reason is in its `error` or `message` field). Any file the API reads uses a read, so label only deal mail. A read that was charged but didn't finish (still running after 5 minutes, for example) stops the run and names its read ID: fetch it with **Get Read** within 1 hour of the upload instead of uploading the file again.\n\n### Setup\n1. **Needs the community node** [@origamipop/n8n-nodes-origamipop](https://www.npmjs.com/package/@origamipop/n8n-nodes-origamipop). Self-hosted: Settings > Community nodes > Install > `@origamipop/n8n-nodes-origamipop`.\n2. Create an **OrigamiPop API** credential with your key. No key yet? [Get a free key](https://origamipop.app/api/?utm_source=n8n&utm_medium=listing&utm_campaign=202612-n8n-templates) (5 free reads, no sign-up). After that it's $1 a document.\n3. Connect Gmail and Airtable credentials.\n4. In Gmail, make a filter that labels deal mail with your label, and put that label in **Gmail trigger** > Search. In **Settings**, set your Airtable base ID and table ID (both are in the table's URL: `app...` and `tbl...`).\n5. In the table, create these fields: Property, Period, Line, Section, Category, Total (number), Monthly (long text), Needs review, Source file, Read ID.\n\n### Customization\nGroup by Category in Airtable for a quick expense breakdown, or link records to a Deals table.\n\nTested with @origamipop/n8n-nodes-origamipop 0.1.1 on n8n 2.50.9.",
         "height": 800,
         "width": 560
       },
@@ -321,8 +321,56 @@
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
       "position": [
+        1440,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "fd57e70b-319e-4cbe-b8e9-f47f92c5cdd9",
+              "leftValue": "={{ $json.timed_out === true || typeof $json.details?.id === 'string' || /may have started and been charged/.test($json.message ?? '') }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "b69b2d49-a476-427f-b908-9a8d72af9e4a",
+      "name": "Charged, not finished?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
         1220,
         140
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "=These reads were charged but didn't finish here: {{ $input.all().map(i => i.json.id ?? i.json.details?.id ?? 'no ID (check Account > Get)').join(', ') }}. Fetch each with the OrigamiPop node's Get Read operation within 1 hour of the upload. Don't upload these files again."
+      },
+      "id": "d0cce0c1-8ee8-4801-abbc-1bda7a1c0617",
+      "name": "Reads to fetch",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1440,
+        100
       ]
     }
   ],
@@ -376,6 +424,24 @@
         [
           {
             "node": "Split lines",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Charged, not finished?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Charged, not finished?": {
+      "main": [
+        [
+          {
+            "node": "Reads to fetch",
             "type": "main",
             "index": 0
           }

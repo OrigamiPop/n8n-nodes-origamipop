@@ -70,6 +70,20 @@ function readNode(wf, name, position, binaryPropertyName = 'data') {
 		{ credentials: CRED, onError: 'continueRegularOutput' },
 	);
 }
+// A read that was charged but didn't finish (still running at Max Wait, a poll that gave up, or an upload with no
+// answer) must not fall into "Skipped" unseen. Stop the run and name every such read (visible in Executions and any
+// error workflow), so the user fetches them with Get Read instead of uploading again.
+const CHARGED_NOT_DONE =
+	"={{ $json.timed_out === true || typeof $json.details?.id === 'string' || /may have started and been charged/.test($json.message ?? '') }}";
+function timedOutNodes(wf, ifPos, stopPos) {
+	return [
+		ifNode(wf, 'Charged, not finished?', ifPos, CHARGED_NOT_DONE, { type: 'boolean', operation: 'true', singleValue: true }),
+		node(wf, 'Reads to fetch', 'n8n-nodes-base.stopAndError', 1, stopPos, {
+			errorMessage:
+				"=These reads were charged but didn't finish here: {{ $input.all().map(i => i.json.id ?? i.json.details?.id ?? 'no ID (check Account > Get)').join(', ') }}. Fetch each with the OrigamiPop node's Get Read operation within 1 hour of the upload. Don't upload these files again.",
+		}),
+	];
+}
 function workflow(name, nodes, connections) {
 	return {
 		name,
@@ -103,7 +117,7 @@ const keyNote = `Create an **OrigamiPop API** credential with your key. No key y
 3. The OrigamiPop node reads it: one row per unit with unit type, beds, baths, square feet, market rent, current rent, lease dates and status. Rows the reader isn't sure of are marked.
 4. Appends one sheet row per unit, with the property, the source file and a "needs review" column.
 
-Files that aren't rent rolls (a T-12 on its own, for example) and failed reads go to the "Skipped" branch (the reason is in its \`error\` or \`message\` field). Any file the API reads uses a read, so keep the folder for rent rolls.
+Files that aren't rent rolls (a T-12 on its own, for example) and failed reads go to the "Skipped" branch (the reason is in its \`error\` or \`message\` field). Any file the API reads uses a read, so keep the folder for rent rolls. A read that was charged but didn't finish (still running after 5 minutes, for example) stops the run and names its read ID: fetch it with **Get Read** within 1 hour of the upload instead of uploading the file again.
 
 ### Setup
 1. ${installNote}
@@ -201,14 +215,17 @@ ${TESTED}`,
 			columns: { mappingMode: 'autoMapInputData', value: {}, matchingColumns: [], schema: [] },
 			options: {},
 		}),
-		node(W, 'Skipped', 'n8n-nodes-base.noOp', 1, [1080, 140], {}),
+		node(W, 'Skipped', 'n8n-nodes-base.noOp', 1, [1300, 260], {}),
+		...timedOutNodes(W, [1080, 140], [1300, 100]),
 	);
 	link(c, 'Drive trigger', 'Settings');
 	link(c, 'Settings', 'Download file');
 	link(c, 'Download file', 'Read rent roll');
 	link(c, 'Read rent roll', 'Has units?', 0);
 	link(c, 'Has units?', 'Split units', 0);
-	link(c, 'Has units?', 'Skipped', 1);
+	link(c, 'Has units?', 'Charged, not finished?', 1);
+	link(c, 'Charged, not finished?', 'Reads to fetch', 0);
+	link(c, 'Charged, not finished?', 'Skipped', 1);
 	link(c, 'Split units', 'Sheet columns');
 	link(c, 'Sheet columns', 'Append to sheet');
 	save('drive-rent-roll-to-google-sheets.json', workflow('Read rent roll PDFs from Google Drive into Google Sheets with OrigamiPop', nodes, c));
@@ -232,7 +249,7 @@ ${TESTED}`,
 3. The OrigamiPop node reads each one. A T-12 comes back as one row per account line: label, section, a standard category (rental income, payroll, utilities, real estate taxes...), the 12 monthly amounts and the total.
 4. Creates one Airtable record per line, with the property, the period and a "needs review" flag.
 
-Attachments that aren't T-12s and failed reads go to the "Skipped" branch (the reason is in its \`error\` or \`message\` field). Any file the API reads uses a read, so label only deal mail.
+Attachments that aren't T-12s and failed reads go to the "Skipped" branch (the reason is in its \`error\` or \`message\` field). Any file the API reads uses a read, so label only deal mail. A read that was charged but didn't finish (still running after 5 minutes, for example) stops the run and names its read ID: fetch it with **Get Read** within 1 hour of the upload instead of uploading the file again.
 
 ### Setup
 1. ${installNote}
@@ -316,14 +333,17 @@ return out;`,
 			columns: { mappingMode: 'autoMapInputData', value: {}, matchingColumns: [], schema: [] },
 			options: { typecast: true },
 		}),
-		node(W, 'Skipped', 'n8n-nodes-base.noOp', 1, [1220, 140], {}),
+		node(W, 'Skipped', 'n8n-nodes-base.noOp', 1, [1440, 260], {}),
+		...timedOutNodes(W, [1220, 140], [1440, 100]),
 	);
 	link(c, 'Gmail trigger', 'Settings');
 	link(c, 'Settings', 'One item per attachment');
 	link(c, 'One item per attachment', 'Read T-12');
 	link(c, 'Read T-12', 'Is a T-12?', 0);
 	link(c, 'Is a T-12?', 'Split lines', 0);
-	link(c, 'Is a T-12?', 'Skipped', 1);
+	link(c, 'Is a T-12?', 'Charged, not finished?', 1);
+	link(c, 'Charged, not finished?', 'Reads to fetch', 0);
+	link(c, 'Charged, not finished?', 'Skipped', 1);
 	link(c, 'Split lines', 'Record fields');
 	link(c, 'Record fields', 'Create Airtable records');
 	save('email-t12-to-airtable.json', workflow('Read T-12 attachments from Gmail into Airtable with OrigamiPop', nodes, c));
@@ -360,7 +380,7 @@ return out;`,
 6. Publish (activate) the workflow and share the form's production URL.
 
 ### Customization
-Change the tolerances in your own follow-up logic: every check returns both figures and the difference. Feed the read IDs to the node's **Get Read** operation for the full Excel output (results are kept for 1 hour).
+Change the tolerances in your own follow-up logic: every check returns both figures and the difference. Feed the read IDs to the node's **Get Read** operation for the full Excel output (results are kept for up to 1 hour).
 
 ${TESTED}`,
 			[-600, -280],
@@ -432,7 +452,8 @@ ${TESTED}`,
 		node(W, 'Read failed', 'n8n-nodes-base.form', 1, [1240, 220], {
 			operation: 'completion',
 			completionTitle: "Couldn't check these files",
-			completionMessage: "={{ $('Read rent roll').first().json.error ?? $('Read T-12').first().json.error ?? $json.error }}",
+			completionMessage:
+				"={{ ($('Read rent roll').first().json.error ?? $('Read T-12').first().json.error ?? $json.error ?? 'The cross-check could not run.') + ' Read IDs (charged reads are kept for 1 hour; fetch them with Get Read instead of uploading again): rent roll ' + ($('Read rent roll').first().json.id ?? $('Read rent roll').first().json.details?.id ?? 'none') + ', T-12 ' + ($('Read T-12').first().json.id ?? $('Read T-12').first().json.details?.id ?? 'none') + '.' }}",
 			options: {},
 		}, { webhookId: uuid('webhook:c0c0') }),
 	);

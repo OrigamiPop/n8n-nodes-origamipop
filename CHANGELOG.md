@@ -1,6 +1,16 @@
 <!-- ✦ OrigamiPop: imagined by a human, built by AI. -->
 # Changelog
 
+## 0.1.3 (2026-12-15)
+
+- If a later item stops the node, the error now lists the reads this run already paid for (in the description and
+  in `context.chargedReadIds`). Fetch them with **Get Read** instead of running the node again on the same files.
+  Plain errors are wrapped so they get the same note.
+- Templates: a read that was charged but didn't finish (still running at Max Wait, or a charged upload with no
+  answer) no longer goes quietly to "Skipped". The run stops and names every such read ID.
+- Templates use the default Max Wait (300 seconds) again.
+- Wording: results are kept for "up to" 1 hour.
+
 ## 0.1.2 (2026-12-15)
 
 - With "On Error: Continue (using error output)", failed items now go to the Error output (before, they went to

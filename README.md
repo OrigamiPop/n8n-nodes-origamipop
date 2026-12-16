@@ -58,12 +58,15 @@ many reads the key has left. The key is sent as `Authorization: Bearer <key>`. T
   personal names, so leave it off.
 - **Max Wait (Seconds):** default 300, up to 900. Most files take 15 to 90 seconds. If a read is still running when
   the time is up, the node returns the read ID and status. Fetch it later with **Get Read** (results are kept for
-  1 hour).
+  up to 1 hour).
 - A failed read stops the workflow with the API's message, unless the node's **On Error** setting says to continue.
   Reads that fail before the AI runs are refunded. When the node continues, the failed item holds `error` (what went
   wrong), `message` (more detail, when there is any) and, if a read was already charged but the wait failed,
   `details.id`: fetch that one with **Get Read** instead of reading the file again. With **Continue (using error
   output)** these items go to the node's Error output.
+- If one item stops the node, the error lists the reads already charged earlier in that run. Fetch those with
+  **Get Read** instead of running the node again. Leave n8n's **Retry On Fail** off for Read: a retry uploads every
+  item again, and each upload is a new paid read.
 
 ### Get Read
 
@@ -143,7 +146,7 @@ See [origamipop.app/api](https://origamipop.app/api/).
 ## Privacy
 
 - Files are read by the OrigamiPop API and Anthropic's Claude. Files are not stored.
-- Results are kept for 1 hour, then deleted.
+- Results are kept for up to 1 hour, then deleted.
 - Tenant names are not extracted unless you turn on **Include Tenant Names**.
 - Only the key that started a read can see it.
 

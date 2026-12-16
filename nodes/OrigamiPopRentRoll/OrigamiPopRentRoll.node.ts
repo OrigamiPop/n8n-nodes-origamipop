@@ -56,7 +56,7 @@ function withReadId(error: unknown, id: string, itemIndex: number): unknown {
 	e.context.readId = id;
 	e.context.itemIndex ??= itemIndex;
 	const before = e.description ? ` (${e.description})` : '';
-	e.description = `Read ${id} was charged and is kept on the server for 1 hour. Use Get Read with this ID instead of running Read again.${before}`;
+	e.description = `Read ${id} was charged and is kept on the server for up to 1 hour. Use Get Read with this ID instead of running Read again.${before}`;
 	return error;
 }
 
@@ -225,7 +225,7 @@ export class OrigamiPopRentRoll implements INodeType {
 						typeOptions: { minValue: 10, maxValue: 900 },
 						default: 300,
 						description:
-							'How long to wait for the read to finish. If it is still running, the node returns the read ID and status so you can get it later (results are kept for 1 hour).',
+							'How long to wait for the read to finish. If it is still running, the node returns the read ID and status so you can get it later (results are kept for up to 1 hour).',
 					},
 				],
 			},
@@ -239,7 +239,7 @@ export class OrigamiPopRentRoll implements INodeType {
 				required: true,
 				placeholder: 'rd_3hT9cVqZr0aB1xYw2LmN4p',
 				displayOptions: { show: { resource: ['document'], operation: ['get'] } },
-				description: 'The ID from a Read operation. Results are kept for 1 hour.',
+				description: 'The ID from a Read operation. Results are kept for up to 1 hour.',
 			},
 			{
 				displayName: 'Format',
@@ -327,6 +327,9 @@ export class OrigamiPopRentRoll implements INodeType {
 	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
 		const items = this.getInputData();
 		const returnData: INodeExecutionData[] = [];
+		// Paid reads that finished (or timed out) earlier in this run. If a later item stops the node, n8n drops this
+		// run's output, so the error has to name them: otherwise a re-run (or Retry On Fail) pays for them again.
+		const charged: string[] = [];
 
 		// Items run one at a time: the API allows 2 reads at once per key, so this stays well inside it.
 		for (let i = 0; i < items.length; i++) {
@@ -353,7 +356,9 @@ export class OrigamiPopRentRoll implements INodeType {
 				}
 
 				if (operation === 'read') {
-					returnData.push(await readDocument.call(this, i));
+					const out = await readDocument.call(this, i);
+					returnData.push(out);
+					if (typeof out.json.id === 'string') charged.push(out.json.id);
 				} else if (operation === 'get') {
 					returnData.push(await getRead.call(this, i));
 				} else if (operation === 'crossCheck') {
@@ -398,6 +403,18 @@ export class OrigamiPopRentRoll implements INodeType {
 				}
 				// Both error constructors hand back an existing error of their own type unchanged, so set the item here.
 				if (context && context.itemIndex === undefined) context.itemIndex = i;
+				// Wrap a plain Error first, so it keeps its own description and gets the same note and context.
+				const typed =
+					error instanceof NodeApiError || error instanceof NodeOperationError
+						? error
+						: new NodeOperationError(this.getNode(), error as Error, { itemIndex: i });
+				if (charged.length) {
+					const note = `Reads already charged earlier in this run: ${charged.join(', ')}. They are kept on the server for up to 1 hour: fetch them with Get Read instead of running this node again on the same files.`;
+					const e = typed as unknown as WithContext;
+					e.description = e.description ? `${e.description} ${note}` : note;
+					e.context.chargedReadIds = [...charged];
+				}
+				if (typed !== error) throw typed;
 				if (error instanceof NodeApiError)
 					throw new NodeApiError(this.getNode(), error as unknown as JsonObject, { itemIndex: i });
 				throw new NodeOperationError(this.getNode(), error as Error, { itemIndex: i });

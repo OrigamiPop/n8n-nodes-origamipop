@@ -231,53 +231,82 @@ ${TESTED}`,
 	save('drive-rent-roll-to-google-sheets.json', workflow('Read rent roll PDFs from Google Drive into Google Sheets with OrigamiPop', nodes, c));
 }
 
-// ---------------------------------------------------------------- 2. Email attachment -> T-12 -> Airtable
+// ---------------------------------------------------------------- 2. Email attachments -> T-12 -> Airtable (documents, lines, review queue)
 {
 	const W = 'b2e2e002';
 	seq = 0;
 	const nodes = [];
 	const c = {};
+	const TESTED_3 = 'Tested with @origamipop/n8n-nodes-origamipop 0.1.3 on n8n 2.50.9.';
 	nodes.push(
 		sticky(
 			W,
 			'Overview',
-			`## T-12 operating statements from email into Airtable
+			`## T-12 email intake: documents, line items and a review queue in Airtable
 
 ### How it works
-1. Checks Gmail every minute for new mail with a label you choose (for example \`t12\`).
-2. Splits the attachments into one item each and keeps PDFs, Excel and CSV files.
-3. The OrigamiPop node reads each one. A T-12 comes back as one row per account line: label, section, a standard category (rental income, payroll, utilities, real estate taxes...), the 12 monthly amounts and the total.
-4. Creates one Airtable record per line, with the property, the period and a "needs review" flag.
+1. Checks Gmail every minute for new mail with a label you choose (for example \`t12\`). Several emails, with several attachments each, are fine: every PDF, Excel or CSV attachment is handled on its own.
+2. The OrigamiPop node reads each attachment. A T-12 comes back as one row per account line: label, section, a standard category (rental income, payroll, utilities, real estate taxes...), the 12 monthly amounts and the total.
+3. **Documents table:** one row per attachment, with a status, the property, the period, total income, total expenses, NOI, line count and flagged-line count.
+4. **Lines table:** one record per account line, linked to its document by Read ID, with a "needs review" flag on lines the reader isn't sure of.
+5. **Review queue:** attachments that aren't T-12s, and reads that fail, still get a Documents row (status *Not a T-12*, *Failed* or *Charged, not finished*) and you get ONE digest email per run listing them. Nothing is dropped silently.
 
-Attachments that aren't T-12s and failed reads go to the "Skipped" branch (the reason is in its \`error\` or \`message\` field). Any file the API reads uses a read, so label only deal mail. A read that was charged but didn't finish (still running after 5 minutes, for example) stops the run and names its read ID: fetch it with **Get Read** within 1 hour of the upload instead of uploading the file again.
+The read node's **Error** output (not the success output) carries failed reads, so a bad file never stops the other attachments. A read that was charged but didn't finish (still running after 5 minutes, for example) is logged with its read ID: fetch it with the node's **Get Read** operation within 1 hour instead of uploading the file again.
 
 ### Setup
 1. ${installNote}
 2. ${keyNote}
 3. Connect Gmail and Airtable credentials.
-4. In Gmail, make a filter that labels deal mail with your label, and put that label in **Gmail trigger** > Search. In **Settings**, set your Airtable base ID and table ID (both are in the table's URL: \`app...\` and \`tbl...\`).
-5. In the table, create these fields: Property, Period, Line, Section, Category, Total (number), Monthly (long text), Needs review, Source file, Read ID.
+4. In Gmail, make a filter that labels deal mail with your label, and put that label in **Gmail trigger** > Search. Any file the API reads uses a read, so label only deal mail.
+5. In Airtable, make one base with two tables (field names are exact; every other field type can stay text):
+   - **Documents:** Status, File, Email subject, From, Property, Period, Total income (number), Total expenses (number), NOI (number), Lines (number), Flagged lines (number), Read ID, Detail
+   - **Lines:** Property, Period, Line, Section, Category, Total (number), Monthly (long text), Needs review, Source file, Read ID
+6. In **Settings**, set the base ID and the two table IDs (in the URL: \`app...\` and \`tbl...\`) and the address that gets the review digest.
 
 ### Customization
-Group by Category in Airtable for a quick expense breakdown, or link records to a Deals table.
+Group Lines by Category for an expense breakdown, or link Documents to a Deals table. Swap the digest email for Slack or Outlook. Add a filter on **Total income** to alert when a property looks off.
 
-${TESTED}`,
-			[-620, -260],
-			560,
-			800,
+${TESTED_3}`,
+			[-660, -340],
+			580,
+			1060,
 		),
-		sticky(W, 'Note: mail', '## 1. New labelled mail\nOne item per attachment; other file types are dropped.', [0, -100], 640, 300, 7),
+		sticky(W, 'Note: mail', '## 1. New labelled mail\nOne item per attachment; other file types (images, text) are ignored.', [0, -100], 640, 300, 7),
 		sticky(
 			W,
 			'Note: read',
-			'## 2. Read the T-12\nOne read per file (5 free, then $1 each). Takes about 20-90 s; scans take longer.',
+			'## 2. Read each T-12\nOne read per file (5 free, then $1 each). Takes about 20-90 s; scans take longer. Failed reads leave by the Error output.',
 			[680, -100],
-			460,
+			400,
 			300,
 			7,
 		),
-		sticky(W, 'Note: write', '## 3. One record per line\nSplit the lines, pick the fields, create records.', [1180, -100], 700, 300, 7),
+		sticky(
+			W,
+			'Note: write',
+			'## 3. Save the document and its lines\nOne Documents row with the totals, one Lines record per account line.',
+			[1180, -300],
+			700,
+			480,
+			7,
+		),
+		sticky(
+			W,
+			'Note: review',
+			"## 4. Review queue\nNot a T-12, a failed read, or a charged-but-unfinished read: logged in Documents and listed in one digest email. If a read was charged, its ID is in the row.",
+			[1180, 220],
+			700,
+			300,
+			3,
+		),
 	);
+	const flagged = "($json.unsure || $json.flags.length > 0 ? 'yes: ' + ($json.flags.join(', ') || 'unsure') : '')";
+	const filePart = (src) => `$('One item per attachment').item.json.${src}`;
+	const common = () => [
+		assign('File', `={{ ${filePart('file_name')} }}`),
+		assign('Email subject', `={{ ${filePart('subject')} }}`),
+		assign('From', `={{ ${filePart('from')} }}`),
+	];
 	nodes.push(
 		node(W, 'Gmail trigger', 'n8n-nodes-base.gmailTrigger', 1.3, [40, 0], {
 			pollTimes: { item: [{ mode: 'everyMinute' }] },
@@ -289,7 +318,12 @@ ${TESTED}`,
 			W,
 			'Settings',
 			[200, 0],
-			[assign('airtable_base_id', 'appYOUR_BASE_ID'), assign('airtable_table_id', 'tblYOUR_TABLE_ID')],
+			[
+				assign('airtable_base_id', 'appYOUR_BASE_ID'),
+				assign('documents_table_id', 'tblYOUR_DOCUMENTS_TABLE_ID'),
+				assign('lines_table_id', 'tblYOUR_LINES_TABLE_ID'),
+				assign('review_email', 'you@example.com'),
+			],
 			true,
 		),
 		node(W, 'One item per attachment', 'n8n-nodes-base.code', 2, [420, 0], {
@@ -297,56 +331,135 @@ ${TESTED}`,
 // Make one item per PDF, Excel or CSV attachment, in the "data" field the OrigamiPop node reads.
 const keep = /\\.(pdf|xlsx|xlsm|csv)$/i;
 const out = [];
-for (const item of $input.all()) {
+$input.all().forEach((item, index) => {
   for (const [key, file] of Object.entries(item.binary ?? {})) {
     if (!keep.test(file.fileName ?? '')) continue;
     out.push({
       json: { subject: item.json.subject ?? '', from: item.json.from?.text ?? '', file_name: file.fileName },
       binary: { data: file },
+      pairedItem: { item: index },
     });
   }
-}
+});
 return out;`,
 		}),
-		readNode(W, 'Read T-12', [740, 0]),
-		ifNode(W, 'Is a T-12?', [980, -20], '={{ $json.result?.t12?.lines?.length ?? 0 }}', { type: 'number', operation: 'gt' }),
+		node(
+			W,
+			'Read T-12',
+			OP,
+			1,
+			[740, 0],
+			{ resource: 'document', operation: 'read', binaryPropertyName: 'data', output: 'raw', options: {} },
+			{ credentials: CRED, onError: 'continueErrorOutput' },
+		),
+		ifNode(W, 'Is a T-12?', [1100, -80], '={{ $json.result?.t12?.lines?.length ?? 0 }}', { type: 'number', operation: 'gt' }),
 	);
 	nodes.at(-1).parameters.conditions.conditions[0].rightValue = 0;
 	nodes.push(
-		node(W, 'Split lines', 'n8n-nodes-base.splitOut', 1, [1220, -40], { fieldToSplitOut: 'result.t12.lines', options: {} }),
-		setNode(W, 'Record fields', [1420, -40], [
-			assign('Property', "={{ $('Read T-12').item.json.result.property.name ?? $('One item per attachment').item.json.subject }}"),
-			assign('Period', "={{ ($('Read T-12').item.json.result.t12.months ?? []).length ? ($('Read T-12').item.json.result.t12.months[0] ?? '?') + ' to ' + ($('Read T-12').item.json.result.t12.months.at(-1) ?? '?') : '' }}"),
+		setNode(W, 'Document row', [1220, -240], [
+			assign('Status', 'Read'),
+			...common(),
+			assign('Property', `={{ $json.result.property?.name ?? ${filePart('subject')} }}`),
+			assign('Period', "={{ ($json.result.t12.months ?? []).length ? $json.result.t12.months[0] + ' to ' + $json.result.t12.months.at(-1) : '' }}"),
+			assign('Total income', '={{ $json.summary?.t12?.totalIncome ?? 0 }}', 'number'),
+			assign('Total expenses', '={{ $json.summary?.t12?.totalExpenses ?? 0 }}', 'number'),
+			assign('NOI', '={{ $json.summary?.t12?.noi ?? 0 }}', 'number'),
+			assign('Lines', '={{ $json.result.t12.lines.length }}', 'number'),
+			assign('Flagged lines', '={{ $json.result.t12.lines.filter(l => l.unsure || l.flags.length > 0).length }}', 'number'),
+			assign('Read ID', '={{ $json.id }}'),
+			assign('Detail', ''),
+		]),
+		node(W, 'Save document row', 'n8n-nodes-base.airtable', 2.1, [1460, -240], {
+			operation: 'create',
+			base: { __rl: true, value: "={{ $('Settings').first().json.airtable_base_id }}", mode: 'id' },
+			table: { __rl: true, value: "={{ $('Settings').first().json.documents_table_id }}", mode: 'id' },
+			columns: { mappingMode: 'autoMapInputData', value: {}, matchingColumns: [], schema: [] },
+			options: { typecast: true },
+		}),
+		node(W, 'Split lines', 'n8n-nodes-base.splitOut', 1, [1220, -60], { fieldToSplitOut: 'result.t12.lines', options: {} }),
+		setNode(W, 'Line fields', [1420, -60], [
+			assign('Property', "={{ $('Read T-12').item.json.result.property?.name ?? " + filePart('subject') + ' }}'),
+			assign('Period', "={{ ($('Read T-12').item.json.result.t12.months ?? []).length ? $('Read T-12').item.json.result.t12.months[0] + ' to ' + $('Read T-12').item.json.result.t12.months.at(-1) : '' }}"),
 			assign('Line', '={{ $json.label }}'),
 			assign('Section', '={{ $json.section }}'),
 			assign('Category', '={{ $json.category }}'),
 			assign('Total', '={{ $json.total }}', 'number'),
 			assign('Monthly', "={{ ($json.monthly ?? []).map((v, i) => ($('Read T-12').item.json.result.t12.months[i] ?? 'Month ' + (i + 1)) + ': ' + v).join('\\n') }}"),
-			assign('Needs review', "={{ $json.unsure || $json.flags.length > 0 ? 'yes: ' + ($json.flags.join(', ') || 'unsure') : '' }}"),
-			assign('Source file', "={{ $('One item per attachment').item.json.file_name }}"),
+			assign('Needs review', `={{ ${flagged} }}`),
+			assign('Source file', `={{ ${filePart('file_name')} }}`),
 			assign('Read ID', "={{ $('Read T-12').item.json.id }}"),
 		]),
-		node(W, 'Create Airtable records', 'n8n-nodes-base.airtable', 2.1, [1640, -40], {
+		node(W, 'Save lines', 'n8n-nodes-base.airtable', 2.1, [1640, -60], {
 			operation: 'create',
 			base: { __rl: true, value: "={{ $('Settings').first().json.airtable_base_id }}", mode: 'id' },
-			table: { __rl: true, value: "={{ $('Settings').first().json.airtable_table_id }}", mode: 'id' },
+			table: { __rl: true, value: "={{ $('Settings').first().json.lines_table_id }}", mode: 'id' },
 			columns: { mappingMode: 'autoMapInputData', value: {}, matchingColumns: [], schema: [] },
 			options: { typecast: true },
 		}),
-		node(W, 'Skipped', 'n8n-nodes-base.noOp', 1, [1440, 260], {}),
-		...timedOutNodes(W, [1220, 140], [1440, 100]),
+		setNode(W, 'Not a T-12 row', [1220, 380], [
+			assign('Status', 'Not a T-12'),
+			...common(),
+			assign('Read ID', '={{ $json.id }}'),
+			assign(
+				'Detail',
+				"={{ 'This file was read as: ' + (['rent_roll', 'unit_mix'].filter(k => $json.result?.[k]).join(' + ') || 'nothing usable') + '. No T-12 lines were found, so nothing was added to Lines.' + (($json.result?.warnings ?? []).length ? ' Warnings: ' + $json.result.warnings.join('; ') : '') }}",
+			),
+		]),
+		setNode(W, 'Failed row', [980, 420], [
+			assign(
+				'Status',
+				"={{ $json.timed_out === true || typeof $json.details?.id === 'string' || /may have started and been charged/.test($json.message ?? '') ? 'Charged, not finished' : 'Failed' }}",
+			),
+			...common(),
+			assign('Read ID', "={{ $json.details?.id ?? '' }}"),
+			assign(
+				'Detail',
+				"={{ ($json.message ?? $json.error ?? 'The read failed.') + (typeof $json.details?.id === 'string' ? ' Fetch this read with Get Read within 1 hour; do not upload the file again.' : '') }}" ,
+			),
+		]),
+		node(W, 'Save review row', 'n8n-nodes-base.airtable', 2.1, [1460, 420], {
+			operation: 'create',
+			base: { __rl: true, value: "={{ $('Settings').first().json.airtable_base_id }}", mode: 'id' },
+			table: { __rl: true, value: "={{ $('Settings').first().json.documents_table_id }}", mode: 'id' },
+			columns: { mappingMode: 'autoMapInputData', value: {}, matchingColumns: [], schema: [] },
+			options: { typecast: true },
+		}),
+		node(W, 'Build digest', 'n8n-nodes-base.code', 2, [1460, 580], {
+			jsCode: `// One email per run, listing every attachment that needs a look.
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+const rows = $input.all().map((i) => i.json);
+const body = rows
+  .map((r) => '<tr><td>' + esc(r.File) + '</td><td>' + esc(r.Status) + '</td><td>' + esc(r['Read ID']) + '</td><td>' + esc(r.Detail) + '</td></tr>')
+  .join('');
+const html =
+  '<p>' + rows.length + ' attachment(s) need a look. Each one has a row in the Documents table.</p>' +
+  '<table border="1" cellpadding="6" style="border-collapse:collapse"><tr><th>File</th><th>Status</th><th>Read ID</th><th>Detail</th></tr>' + body + '</table>';
+return [{ json: { count: rows.length, html } }];`,
+		}),
+		node(W, 'Email digest', 'n8n-nodes-base.gmail', 2.1, [1680, 580], {
+			sendTo: "={{ $('Settings').first().json.review_email }}",
+			subject: "={{ 'T-12 intake: ' + $json.count + ' attachment(s) need review' }}",
+			message: '={{ $json.html }}',
+			options: { appendAttribution: false },
+		}, { webhookId: uuid('webhook:b1b1') }),
 	);
 	link(c, 'Gmail trigger', 'Settings');
 	link(c, 'Settings', 'One item per attachment');
 	link(c, 'One item per attachment', 'Read T-12');
 	link(c, 'Read T-12', 'Is a T-12?', 0);
+	link(c, 'Read T-12', 'Failed row', 1);
+	link(c, 'Is a T-12?', 'Document row', 0);
 	link(c, 'Is a T-12?', 'Split lines', 0);
-	link(c, 'Is a T-12?', 'Charged, not finished?', 1);
-	link(c, 'Charged, not finished?', 'Reads to fetch', 0);
-	link(c, 'Charged, not finished?', 'Skipped', 1);
-	link(c, 'Split lines', 'Record fields');
-	link(c, 'Record fields', 'Create Airtable records');
-	save('email-t12-to-airtable.json', workflow('Read T-12 attachments from Gmail into Airtable with OrigamiPop', nodes, c));
+	link(c, 'Is a T-12?', 'Not a T-12 row', 1);
+	link(c, 'Document row', 'Save document row');
+	link(c, 'Split lines', 'Line fields');
+	link(c, 'Line fields', 'Save lines');
+	link(c, 'Not a T-12 row', 'Save review row');
+	link(c, 'Failed row', 'Save review row');
+	link(c, 'Not a T-12 row', 'Build digest');
+	link(c, 'Failed row', 'Build digest');
+	link(c, 'Build digest', 'Email digest');
+	save('email-t12-to-airtable.json', workflow('Process T-12 email attachments into Airtable with a review queue (OrigamiPop)', nodes, c));
 }
 
 // ---------------------------------------------------------------- 3. Rent roll + T-12 cross-check alert
